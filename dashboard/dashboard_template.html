@@ -267,8 +267,8 @@
   <div data-page-node-id="ZyQE7ynHSqfBfiJhCFirSX" class="tabs" id="resTabs"></div>
   <div data-page-node-id="ztCjqnwhsSYUVBFQU09HyF" class="tbl-wrap"><div data-page-node-id="z5G1WgfmohGPfuXUJPZl89" id="resResult"></div></div>
   <div data-page-node-id="gS3YI2CWMO8V9robkYIGNQ" class="note" style="margin-top:10px"><!--pnid:Y8m91fR0xyu9A3qS2HMumb-->
-    用统一题材词表把财联社三层信息（电报消息、VIP研报、涨停盘面）对齐，并以电报阅读量作消息热度加权：<br data-page-node-id="5w4zfWJc2ZqSmVv7IUIo1n">
-    <b data-page-node-id="BRllGjKlYLkGQUH1xApbqo"><!--pnid:Iiv6ahcnT396XoiuFfUu4u-->研报印证</b><!--pnid:gEINAWj1wcLfZyjJA8Ekul-->=研报观点 × 电报 × 盘面三维交叉（点击「研报」看机构观点原文）；<b data-page-node-id="OIPxfGyob1pXLjupzviT13"><!--pnid:VDCUb9zR1q92dbqyosgPRS-->共振主线</b><!--pnid:KCNREXEwFanhtqRUr7H15X-->=消息热且涨停多、有龙头；
+    用统一题材词表把财联社信息（电报消息、涨停盘面；配置镜像站后追加VIP研报）对齐，并以电报阅读量作消息热度加权：<br data-page-node-id="5w4zfWJc2ZqSmVv7IUIo1n">
+    <b data-page-node-id="BRllGjKlYLkGQUH1xApbqo"><!--pnid:Iiv6ahcnT396XoiuFfUu4u-->研报印证</b><!--pnid:gEINAWj1wcLfZyjJA8Ekul-->=配置镜像站后启用的「研报观点 × 电报 × 盘面」三维交叉（点击「研报」看机构观点原文）；<b data-page-node-id="OIPxfGyob1pXLjupzviT13"><!--pnid:VDCUb9zR1q92dbqyosgPRS-->共振主线</b><!--pnid:KCNREXEwFanhtqRUr7H15X-->=消息热且涨停多、有龙头；
     <b data-page-node-id="cN9GJ1mbTD3LRWOtU9jD3h"><!--pnid:tpCbGjRMn9OXAY8fcLKyfF-->消息待验证</b><!--pnid:ppa0QWcANsSDE64Oj1dhfo-->=消息热但盘面尚未跟随（已用当日实时行情复核，成分股普涨的题材不计入）；<b data-page-node-id="GOK3C7Eb5aHaxdGuRU2zGl"><!--pnid:2AtpvH4QbjtCnreOmbDKMU-->盘面背离</b><!--pnid:8Q9jdlZWKBpzdh2Kpz3dtK-->=盘面强但缺消息；<b data-page-node-id="ofjz94ltYbn0xgxxiWVsMh"><!--pnid:16USzjDF2ZG59XHb3UmH6b-->风险提醒</b><!--pnid:9pYnW3KHn0Aqlt1OVnaJiR-->=自选股/关注池相关偏空电报。点题材看原文。为规则推断，<b data-page-node-id="vjQVs6N57mkC9SXzKyi7EZ"><!--pnid:HDFdVGEnoD6Th9tJNqh0Fz-->不构成投资建议</b><!--pnid:9FDGYhRROiJT3bVmzquPNJ-->。
   </div>
 </div>
@@ -489,10 +489,11 @@ document.getElementById('overview').innerHTML=stats.map(s=>
       <span class="br">阅${rh}</span></div>`;
   }).join('');
   const hls=cls.hot_lines||[];
+  const officialExt=cls.ext_mode==='official';
   document.getElementById('clsHotlines').innerHTML=hls.length
-    ?`<span style="color:var(--muted);font-size:11px">风口主线</span>`+hls.map(x=>
+    ?`<span style="color:var(--muted);font-size:11px">${officialExt?'官方题材热度':'风口主线'}</span>`+hls.map(x=>
       `<span class="hotline-chip" title="${(x.desc||'').replace(/"/g,'&quot;')}">${x.name} <b>${(x.age||'').replace(' ','')}</b></span>`).join('')
-    :'';
+    :(officialExt?'<div class="note" style="margin-top:8px">扩展栏目中的 VIP研报 需配置镜像站；电报、头条、快讯与题材热度已默认启用。</div>':'');
   // 点击 bullet 打开原文弹窗
   document.getElementById('clsBullets').addEventListener('click',e=>{
     const el=e.target.closest('.bttl'); if(!el)return;
@@ -756,8 +757,9 @@ const RES=DATA.resonance||{};
   const tabs=document.getElementById('resTabs');
   const box=document.getElementById('resResult');
   const sum=RES.summary||{};
+  const vipOn=(RES.cls||{}).vip_enabled===true || (sum.research||0)>0;
   const defs=[
-    {k:'research',label:'研报印证',n:sum.research||0,color:'#d2a8ff'},
+    ...(vipOn?[{k:'research',label:'研报印证',n:sum.research||0,color:'#d2a8ff'}]:[]),
     {k:'mainline',label:'共振主线',n:sum.mainline||0,color:'#f85149'},
     {k:'pending',label:'消息待验证',n:sum.pending||0,color:'#ffd479'},
     {k:'divergence',label:'盘面背离',n:sum.divergence||0,color:'#58a6ff'},
@@ -765,7 +767,8 @@ const RES=DATA.resonance||{};
   ];
   note.innerHTML=`财联社电报更新 ${RES.news_updated||'-'} · 共 ${RES.news_count||0} 条 · 盘面截止 ${RES.quote_date||'-'} 收盘　`+
     defs.map(d=>`<span style="margin-right:12px">${d.label} <b style="color:${d.color}">${d.n}</b></span>`).join('')+
-    (RES.live_note?`<div style="margin-top:6px;color:var(--muted);font-size:11px">${RES.live_note}；待验证已排除实时普涨的题材。</div>`:'');
+    (RES.live_note?`<div style="margin-top:6px;color:var(--muted);font-size:11px">${RES.live_note}；待验证已排除实时普涨的题材。</div>`:'')+
+    (!vipOn?`<div style="margin-top:6px;color:var(--muted);font-size:11px">VIP研报维度需配置镜像站后启用，当前按电报与盘面判断。</div>`:'');
   let cur='mainline'; // 默认展示「共振主线」，与下方 active 对齐
   tabs.innerHTML=defs.map(d=>`<div class="tab${d.k===cur?' active':''}" data-k="${d.k}">${d.label} <span class="row-count">${d.n}</span></div>`).join('');
   function leaderCell(row){

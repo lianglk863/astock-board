@@ -81,13 +81,13 @@ def _fetch_market_safe():
     return market
 
 
-def build():
+def build(force=False):
     print("拉取全市场数据...", file=sys.stderr)
     market = _fetch_market_safe()
     if not market:
         sys.exit("无法获取全市场数据")
     print(f"全市场 {len(market)} 只", file=sys.stderr)
-    hist = az.load_history(market)
+    hist = az.load_history(market, force_refresh=force)
 
     # 盘中：把"当天实时K线"叠加到基础日K，让所有依赖日K的功能栏盘中反映当天：
     # 量比、涨幅5/10日、成交量榜、新高榜、连板统计都基于 hist 计算。
@@ -518,4 +518,4 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="生成看板数据")
     ap.add_argument("--refresh", action="store_true")
     args = ap.parse_args()
-    build()
+    build(force=args.refresh)

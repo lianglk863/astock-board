@@ -102,10 +102,44 @@ def _fmt_items(roll):
     return out
 
 
+def _fmt_follows(n):
+    return ("%.1fW" % (n / 10000)) if n >= 10000 else str(n)
+
+
+def _official_ext(roll):
+    """从官方电报 subjects 聚合题材热度，免镜像站也能填充风口/话题扩展栏目。"""
+    agg = {}
+    for x in roll or []:
+        ctime = x.get("ctime")
+        for s in x.get("subjects") or []:
+            name = (s.get("subject_name") or "").strip()
+            if not name:
+                continue
+            att = int(s.get("attention_num") or 0)
+            a = agg.setdefault(name, {"name": name, "count": 0, "attention": 0})
+            a["count"] += 1
+            a["attention"] = max(a["attention"], att)
+    hot_lines = [{
+        "name": a["name"],
+        "age": "今日",
+        "desc": "官方电报提及 %d 次 · 关注 %s" % (a["count"], _fmt_follows(a["attention"])),
+    } for a in sorted(agg.values(), key=lambda a: (-a["count"], -a["attention"]))[:10]]
+    topics = [{
+        "name": a["name"],
+        "follows": _fmt_follows(a["attention"]),
+        "desc": "今日财联社电报提及 %d 次" % a["count"],
+    } for a in sorted(agg.values(), key=lambda a: -a["attention"])[:12]]
+    return hot_lines, topics
+
+
 def fetch_official(max_age_sec=120):
     """财联社官方公开电报接口（无需分享码），映射为首页栏目结构。"""
     cached = _load_cache("official_home", max_age_sec)
     if cached is not None:
+        cached.setdefault("hot_lines", [])
+        cached.setdefault("topics", [])
+        cached.setdefault("ext_mode", "official")
+        cached.setdefault("vip_enabled", False)
         return cached
     try:
         obj = json.loads(_get("%s?rn=60&name=telegraph" % OFFICIAL_API, timeout=15))
@@ -114,6 +148,7 @@ def fetch_official(max_age_sec=120):
         if obj.get("errno") == 0 and roll:
             items = _fmt_items(roll)
             first = items[0]
+            hot_lines, topics = _official_ext(roll)
             out = {
                 "ok": True,
                 "_fetched": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -122,13 +157,17 @@ def fetch_official(max_age_sec=120):
                 "headline": {"title": (first["title"] or first["content"])[:80], "time": first["time"]},
                 "flash": {"text": first["content"][:160], "time": first["time"]},
                 "bullets": [{"time": it["time"], "title": (it["title"] or it["content"])[:80], "reading": it["reading"]} for it in items[:8]],
+                "hot_lines": hot_lines,
+                "topics": topics,
+                "ext_mode": "official",
+                "vip_enabled": False,
                 "site": OFFICIAL_SITE + "/telegraph",
             }
             _save_cache("official_home", out)
             return out
     except Exception as e:
         print("[cls] 官方电报抓取失败：%s" % e, file=sys.stderr)
-    return _load_cache("official_home") or {"ok": False, "items": [], "telegraph": [], "headline": {}, "flash": {}, "bullets": []}
+    return _load_cache("official_home") or {"ok": False, "items": [], "telegraph": [], "headline": {}, "flash": {}, "bullets": [], "hot_lines": [], "topics": []}
 
 
 def fetch_home(max_age_sec=120):
@@ -279,14 +318,16 @@ def build_all(force_static=False):
     return {
         "site": (CLS_SITE + "/?sharecode=" + SHARECODE) if MIRROR_ENABLED else (OFFICIAL_SITE + "/telegraph"),
         "sharecode": SHARECODE,
+        "ext_mode": "mirror" if MIRROR_ENABLED else "official",
+        "vip_enabled": MIRROR_ENABLED,
         "home_updated": home.get("_fetched", ""),
         "headline": home.get("headline", {}),
         "flash": home.get("flash", {}),
         "bullets": home.get("bullets", [])[:8],
         "live_telegraph": home.get("telegraph", [])[:6],
         "vip_articles": vip.get("articles", [])[:20],
-        "hot_lines": vip.get("hot_lines", []),
-        "topics": topics.get("topics", [])[:12],
+        "hot_lines": (vip.get("hot_lines") or home.get("hot_lines") or [])[:10],
+        "topics": (topics.get("topics") or home.get("topics") or [])[:12],
         "vip_site": vip.get("site", ""),
         "topic_site": topics.get("site", ""),
     }

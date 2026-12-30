@@ -16,11 +16,15 @@ deep_refresh.py - 跨日全市场深度数据重抓（盘前一次性任务，�
     python3 deep_refresh.py --force    # 强制重抓
 """
 import argparse
-import fcntl
 import os
 import subprocess
 import sys
 import time
+
+try:
+    import fcntl
+except ImportError:  # Windows 本地试跑无 fcntl，跳过文件锁（Linux Actions 正常加锁）
+    fcntl = None
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ROOT, ".astock_cache")
@@ -44,11 +48,12 @@ def main():
 
     # 文件锁防并发
     lf = open(LOCK, "w")
-    try:
-        fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        print("[跳过] 另一个深度重抓正在运行", flush=True)
-        return 0
+    if fcntl is not None:
+        try:
+            fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("[跳过] 另一个深度重抓正在运行", flush=True)
+            return 0
 
     try:
         import astock_analyze as az
@@ -86,7 +91,8 @@ def main():
         print("[警告] 部分深度重抓失败，下次盘前将重试", flush=True)
         return 1
     finally:
-        fcntl.flock(lf, fcntl.LOCK_UN)
+        if fcntl is not None:
+            fcntl.flock(lf, fcntl.LOCK_UN)
         lf.close()
 
 

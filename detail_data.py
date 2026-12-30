@@ -205,7 +205,7 @@ def load_minute_all(symbols, force=False):
 
 def build(force=False, force_minute=False):
     market = az.fetch_market_list()
-    full = load_full_kline(market)
+    full = load_full_kline(market, force_refresh=force)
     print(f"完整K线 {len(full)} 只", file=sys.stderr)
     symbols = list(full.keys())
 

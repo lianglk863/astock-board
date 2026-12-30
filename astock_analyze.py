@@ -30,6 +30,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 from collections import defaultdict
@@ -69,10 +70,23 @@ def board_of(symbol):
     return "北交所"
 
 
-def get_with_retry(url, retries=3, encoding="gbk"):
+_SESSION_LOCAL = threading.local()
+
+
+def _session():
+    """每线程复用一个 Session，启用连接池复用，降低海外 runner 建连开销。"""
+    s = getattr(_SESSION_LOCAL, "session", None)
+    if s is None:
+        s = requests.Session()
+        s.headers.update(SINA_HEADERS)
+        _SESSION_LOCAL.session = s
+    return s
+
+
+def get_with_retry(url, retries=5, encoding="gbk"):
     for i in range(retries):
         try:
-            r = requests.get(url, timeout=15, headers=SINA_HEADERS)
+            r = _session().get(url, timeout=12)
             r.encoding = encoding
             if r.text and r.text.strip():
                 return r.text

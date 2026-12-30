@@ -530,6 +530,8 @@ def build_resonance(data=None, cls=None):
         # 财联社全内容（实时头条/快讯/研报/风口主线/话题）
         "cls": {
             "site": (cls or {}).get("site", CLS_SITE),
+            "ext_mode": (cls or {}).get("ext_mode", "official"),
+            "vip_enabled": (cls or {}).get("vip_enabled", False),
             "home_updated": (cls or {}).get("home_updated", ""),
             "headline": (cls or {}).get("headline", {}),
             "flash": (cls or {}).get("flash", {}),

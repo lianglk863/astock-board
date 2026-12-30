@@ -35,21 +35,28 @@
 
 关键设计：**盘中口径一致性**。所有日 K / 形态功能在盘中用实时快照构造"当天未收盘 bar"叠加到缓存K线上，避免整页停在昨收；发布前有口径门槛校验，防止盘前旧口径覆盖线上数据。
 
+## 线上地址
+
+- 仓库：https://github.com/lianglk863/astock-board
+- Pages：https://lianglk863.github.io/astock-board/
+
 ## 自己部署
 
 1. Fork / 新建仓库，把代码推上去
-2. 仓库 **Settings → Pages → Source 选 GitHub Actions**
-3. 财联社栏目默认启用：直连财联社官方公开电报接口，无需任何 Secrets。
+2. 仓库 **Settings → Pages → Source 选 GitHub Actions**（`deep-refresh.yml` 已声明 `actions: write`，保证 Actions Cache 可保存全市场 K 线，盘中任务不会冷启动超时）
+3. 财联社栏目默认启用：直连财联社官方公开电报接口，无需任何 Secrets；「官方题材热度」与「话题」由电报 `subjects` 聚合生成，VIP 研报维度自动隐藏。
    如另有自建复刻镜像站，可选配两个仓库 Secrets 切换数据源，额外解锁 VIP 研报 / 风口主线 / 话题广场：
    - `CLS_SITE`：镜像站地址（不带末尾斜杠）
    - `CLS_SHARECODE`：镜像站分享码
-4. 手动触发一次 `deep-refresh` 和 `refresh`（Actions 页面 → Run workflow），之后按 cron 自动运行
+4. 若 GitHub Actions 海外运行器无法直连国内行情接口，可选配代理 Secrets（未配置时走直连）：
+   - `HTTP_PROXY` / `HTTPS_PROXY`：国内代理地址，如 `http://host:port`
+5. 手动触发一次 `deep-refresh` 和 `refresh`（Actions 页面 → Run workflow），之后按 cron 自动运行
 
 本地运行（数据生成到 `dashboard/`，`python dashboard/serve.py` 起本地预览）：
 
 ```bash
 pip install requests
-export CLS_SITE=... CLS_SHARECODE=...   # 可选
+export CLS_SITE=... CLS_SHARECODE=...   # 可选，镜像站扩展栏目
 python deep_refresh.py                  # 盘前深度重抓
 python refresh_dashboard.py             # 每5分钟轻量刷新
 ```
