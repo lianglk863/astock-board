@@ -1,0 +1,100 @@
+/* A股看板 Service Worker
+   策略：
+   - 页面导航(dashboard.html/index.html)：网络优先，拿不到用缓存（离线可开）
+   - 静态资源(echarts/图标/manifest)：缓存优先
+   - detail.json.gz(带sharecode)：网络优先，成功则更新缓存，失败用缓存
+*/
+const CACHE = 'astock-board-v21';
+/* 平台要求子资源带 sharecode，否则 403。注册 URL 携带 sharecode，
+   SW 从自身 location.search 读取后给所有预缓存资源补参。 */
+const SC = (self.location.search.match(/sharecode=([^&]+)/) || [])[1] || '';
+const q = p => p + (SC ? (p.includes('?') ? '&' : '?') + 'sharecode=' + encodeURIComponent(SC) : '');
+const SHELL = [
+  './',
+  q('./index.html'),
+  q('./dashboard.html'),
+  q('./echarts.min.js'),
+  q('./icon-192.png'),
+  q('./icon-512.png'),
+  q('./manifest.json')
+];
+
+self.addEventListener('install', e => {
+  /* 预缓存：请求带 sharecode（否则 403），缓存 key 用不带参的规范路径，
+     与 fetch handler 的 caches.match('./index.html') 等保持一致。逐个容错。 */
+  const SHELL_KEYS = ['./', './index.html', './dashboard.html', './echarts.min.js', './icon-192.png', './icon-512.png', './manifest.json'];
+  e.waitUntil(
+    caches.open(CACHE).then(c => Promise.all(
+      SHELL.map((u, i) =>
+        fetch(new Request(u, {cache: 'reload'})).then(r => {
+          if (r && r.ok) return c.put(SHELL_KEYS[i], r.clone());
+          console.warn('[sw] 预缓存非OK(跳过):', u, r && r.status);
+        }).catch(err => console.warn('[sw] 预缓存失败(容错跳过):', u, err))
+      )
+    )).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys().then(keys => Promise.all(
+      keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+    )).then(() => self.clients.claim())
+  );
+});
+
+function isDetail(url) { return url.pathname.endsWith('detail.json.gz'); }
+function isVersion(url) { return url.pathname.endsWith('version.json'); }
+function isDoc(req, url) {
+  return req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/' || url.pathname.endsWith('/');
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // 文档：网络优先（cache:reload 绕过HTTP缓存），离线回退
+  if (isDoc(req, url)) {
+    e.respondWith(
+      fetch(req, {cache:'reload'}).then(resp => {
+        const copy = resp.clone();
+        caches.open(CACHE).then(c => c.put('./index.html', copy));
+        return resp;
+      }).catch(() => caches.match('./index.html').then(r => r || caches.match('./dashboard.html')))
+    );
+    return;
+  }
+
+  // version.json：始终网络优先、绝不缓存，确保旧缓存自检拿到云端真实版本
+  if (isVersion(url)) {
+    e.respondWith(fetch(req).catch(() => caches.match('./version.json')));
+    return;
+  }
+
+  // detail 数据：网络优先，成功更新缓存
+  if (isDetail(url)) {
+    e.respondWith(
+      fetch(req).then(resp => {
+        if (resp && resp.ok) {
+          const copy = resp.clone();
+          caches.open(CACHE).then(c => c.put('./detail.json.gz', copy));
+        }
+        return resp;
+      }).catch(() => caches.match('./detail.json.gz'))
+    );
+    return;
+  }
+
+  // 其他静态资源：缓存优先
+  e.respondWith(
+    caches.match(req).then(cached => cached || fetch(req).then(resp => {
+      if (resp && resp.ok) {
+        const copy = resp.clone();
+        caches.open(CACHE).then(c => c.put(req, copy));
+      }
+      return resp;
+    }))
+  );
+});
