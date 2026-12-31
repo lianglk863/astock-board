@@ -90,12 +90,12 @@ def _minute_rate_limit():
         _last_min_req[0] = time.monotonic()
 
 
-def load_full_kline(market=None):
+def load_full_kline(market=None, force_refresh=False):
     """复用 pattern_engine 的完整K线缓存。"""
     import pattern_engine as pe
     if market is None:
         market = az.fetch_market_list()
-    return pe.load_full_kline(market)
+    return pe.load_full_kline(market, force_refresh=force_refresh)
 
 
 def fetch_minute(symbol, retries=3):
