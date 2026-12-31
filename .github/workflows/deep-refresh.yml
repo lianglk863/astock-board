@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # runner 为 UTC，显式固定北京时间，避免交易日与缓存键判断偏差 8 小时
+      TZ: Asia/Shanghai
       # 可选：海外 runner 若无法直连国内行情接口，配置这两个 Secrets 走国内代理
       HTTP_PROXY: ${{ secrets.HTTP_PROXY }}
       HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}

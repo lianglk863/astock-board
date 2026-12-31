@@ -11,7 +11,11 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime
+import time
+from datetime import datetime, timedelta, timezone
+
+# GitHub Actions runner 为 UTC，版本戳显式按北京时间（UTC+8）输出
+BJ_TZ = timezone(timedelta(hours=8))
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(DIR)
@@ -35,10 +39,11 @@ def main():
     dobj = json.loads(data)
 
     # 构建版本戳：每次构建唯一，写入 version.json 供页面比对旧缓存
-    build_id = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    build_id = datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S")
     ver = {
         "build_id": build_id,
         "generated": dobj.get("generated", ""),
+        "generated_ts": dobj.get("generated_ts") or int(time.time()),
         "quote_date": dobj.get("quote_date", ""),
         "live_date": dobj.get("live_date", ""),
         "limit_up": (dobj.get("overview") or {}).get("limit_up"),

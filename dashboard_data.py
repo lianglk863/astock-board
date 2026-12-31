@@ -19,7 +19,10 @@ import json
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+
+# GitHub Actions runner 为 UTC，显式固定北京时间（UTC+8），避免版本戳与交易日判断偏差 8 小时
+BJ_TZ = timezone(timedelta(hours=8))
 
 try:
     import astock_analyze as az
@@ -223,14 +226,14 @@ def build(force=False):
         if _ts:
             quote_date = _ts[:10]
     if not quote_date:
-        quote_date = datetime.now().strftime("%Y-%m-%d")
+        quote_date = datetime.now(BJ_TZ).strftime("%Y-%m-%d")
 
     # 涨停 / 跌停 / 连板梯队（增强版：行业/概念/涨停原因/带动性）
     from collections import Counter
     # 涨停池对齐实时交易日（盘中即当天），不用滞后的日K末根 quote_date；
     # 盘中按缓存新鲜度重抓，避免集合竞价抓到的空池被缓存一整天。
     _ts0 = market[0].get("ticktime", "") if market else ""
-    trade_date = _ts0[:10] if _ts0 and len(_ts0) >= 10 else datetime.now().strftime("%Y-%m-%d")
+    trade_date = _ts0[:10] if _ts0 and len(_ts0) >= 10 else datetime.now(BJ_TZ).strftime("%Y-%m-%d")
     lu_res = None
     if lu is not None:
         try:
@@ -460,14 +463,15 @@ def build(force=False):
         }
 
     ts = market[0].get("ticktime", "") if market else ""
-    live_date = ts[:10] if ts and len(ts) >= 10 else datetime.now().strftime("%Y-%m-%d")
+    live_date = ts[:10] if ts and len(ts) >= 10 else datetime.now(BJ_TZ).strftime("%Y-%m-%d")
     # 口径：盘中叠加了当天实时K线则所有日K功能栏为盘中实时（live_date），否则为收盘日
     kline_live = bool(n_live or hist_live)
     kline_date = live_date if kline_live else quote_date
     pattern_date = live_date if n_live else quote_date
     pattern_live = bool(n_live)
     data = {
-        "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "generated": datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+        "generated_ts": int(time.time()),  # epoch 秒，与时区无关，供前端新鲜度自检
         "quote_time": ts,
         "quote_date": quote_date,          # 日K收盘交易日（收盘后才更新，可能滞后）
         "live_date": live_date,            # 实时价/分时交易日（盘中即当天）

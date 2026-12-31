@@ -7,6 +7,7 @@
 <title data-page-node-id="NU9uTrFCdTA7DBCGnoUbIs" data-pnid-children="dTud6iDiXiR37sWPRgsQg9">A股市场看板</title>
 <link data-page-node-id="FNCHR4jOAwoHPx1VnvqBqN" href="manifest.json" rel="manifest">
 <link data-page-node-id="SCy5kcYr584nUtjOu5ZPml" href="icon-192.png" rel="apple-touch-icon">
+<link href="icon-192.png" rel="icon" type="image/png">
 <meta data-page-node-id="Cv1BhH6XWHjdTzFmc31TF8" content="#0d1117" name="theme-color">
 <meta data-page-node-id="c4zxVyqrKznpxUIZVkG15F" content="yes" name="apple-mobile-web-app-capable">
 <meta data-page-node-id="nxJZrqqryMgrX37v16TzYJ" content="black-translucent" name="apple-mobile-web-app-status-bar-style">
@@ -390,10 +391,13 @@ const BUILD_ID = '__BUILD_ID__';
     location.replace(u.toString());
   }
 
-  // 盘中数据新鲜度自检：云端若长时间没发布新版本，徽章不再误报"最新"
+  // 盘中数据新鲜度自检：优先用 epoch 秒（与时区无关），兼容旧版北京时间字符串
   function dataStaleNote(){
-    const gen=DATA.generated; if(!gen) return '';
-    const t=new Date(gen.replace(' ','T')+'+08:00').getTime();
+    const genTs=Number(DATA.generated_ts);
+    const t=(Number.isFinite(genTs)&&genTs>0)
+      ? genTs*1000
+      : (DATA.generated ? new Date(DATA.generated.replace(' ','T')+'+08:00').getTime() : NaN);
+    if(!isFinite(t)) return '';
     const mins=Math.floor((Date.now()-t)/60000);
     if(!isFinite(mins)||mins<0) return '';
     const bj=new Date(Date.now()+8*3600*1000);
