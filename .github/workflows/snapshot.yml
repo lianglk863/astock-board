@@ -39,6 +39,17 @@ jobs:
       - name: 安装依赖
         run: pip install requests
 
+      # 仓库不追踪 data.json/detail.json.gz，每次 runner 是干净 checkout；
+      # 从深度档保存的轻量缓存恢复上一版基线（约 6MB，不含 113MB 全市场K线）
+      - name: 恢复快照基线
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            dashboard/data.json
+            dashboard/detail.json.gz
+          key: snapbase-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: snapbase-${{ runner.os }}-
+
       - name: 轻量快照并构建看板
         env:
           PUBLISH_MODE: actions
@@ -46,16 +57,30 @@ jobs:
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
         run: python refresh_dashboard.py --snapshot
 
+      # 产物门禁：基线缺失/跨交易日跳过时，绝不上传空壳站点覆盖线上 Pages
+      - name: 产物完整性检测
+        id: prodcheck
+        shell: bash
+        run: |
+          ok=true
+          for f in dashboard/index.html dashboard/data.json dashboard/detail.json.gz; do
+            if [ ! -s "$f" ]; then echo "[门禁] 缺少产物 $f，本次不部署"; ok=false; fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
       - name: 配置 Pages
+        if: steps.prodcheck.outputs.ok == 'true'
         uses: actions/configure-pages@v5
 
       # Pages 站点只接受默认产物名 github-pages；两档共享 concurrency.group 串行执行，
       # 各自 run 内仅上传一次，不会同名冲突
       - name: 上传快照构建产物
+        if: steps.prodcheck.outputs.ok == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dashboard
 
       - name: 部署快照到 GitHub Pages
+        if: steps.prodcheck.outputs.ok == 'true'
         id: deployment
         uses: actions/deploy-pages@v4

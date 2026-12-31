@@ -88,6 +88,17 @@ jobs:
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
         run: python refresh_dashboard.py
 
+      # 保存快照基线：快照档在全新 runner 上恢复 data.json + detail.json.gz，
+      # 只重抓行情/涨停池/共振，避免每轮都做 3 分钟深度计算
+      - name: 保存快照基线供5分钟档复用
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dashboard/data.json
+            dashboard/detail.json.gz
+          key: snapbase-${{ runner.os }}-${{ github.run_id }}
+
       # 仅真正冷启动（restore-keys 也没恢复到任何日K缓存）时补存一次，
       # 避免每轮用新 run_id 重复写入 113MB 全量缓存造成配额压力
       - name: 补存深度缓存（仅冷启动时）
@@ -96,6 +107,13 @@ jobs:
         with:
           path: .astock_cache
           key: kline-${{ runner.os }}-${{ github.run_id }}
+
+      - name: 产物完整性门禁
+        shell: bash
+        run: |
+          for f in dashboard/index.html dashboard/data.json dashboard/detail.json.gz; do
+            test -s "$f" || { echo "[拦截] 缺少产物 $f，禁止部署空壳站点"; exit 1; }
+          done
 
       - name: 配置 Pages
         uses: actions/configure-pages@v5
