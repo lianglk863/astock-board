@@ -97,41 +97,89 @@ def get_with_retry(url, retries=5, encoding="gbk"):
     return None
 
 
+def clean_market_rows(rows):
+    """过滤上游脏响应，只保留 dict 且带非空字符串 symbol 的行情行。
+
+    新浪分页偶发返回 {"message": ...} 错误对象或混入字符串/None 元素，
+    直接遍历会在 r["symbol"] / r.get("symbol") 抛异常导致整轮构建崩溃。
+    """
+    if not isinstance(rows, (list, tuple)):
+        return []
+    out = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        sym = r.get("symbol")
+        if not isinstance(sym, str) or not sym:
+            continue
+        try:
+            float(r.get("trade", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        out.append(r)
+    return out
+
+
+def _valid_market_page(parsed):
+    """校验单页响应是否为合法行情列表。"""
+    return (isinstance(parsed, list) and len(parsed) > 0
+            and all(isinstance(r, dict) and isinstance(r.get("symbol"), str)
+                    and r.get("symbol") for r in parsed))
+
+
 def fetch_market_list():
-    """拉取全市场当前行情快照（稳定排序 + 按代码去重）。
+    """拉取全市场当前行情快照（稳定排序 + 脏响应重试 + 按代码去重）。
 
     新浪分页接口若按 changepercent 排序，翻页期间个股排名实时变动，
     会导致同一代码重复出现在多页、同时漏掉其它股票（实测 5586 行仅 5290 唯一），
     污染 total/涨跌家数/涨幅榜/成交量榜/新高榜，并使部分个股无法叠加当日实时K线。
     改按 symbol 升序分页后顺序稳定（实测 56 页 5586 行全部唯一），
-    再叠加 symbol 去重与总量校验兜底。
+    再叠加单页类型校验、脏分页重试 3 次、symbol 去重与总量校验兜底。
     """
     all_rows = []
     page = 1
-    while True:
+    dirty_pages = 0
+    end = False
+    while not end and page <= 80:
         url = (f"{BASE}?page={page}&num=100&sort=symbol&asc=1&node=hs_a")
-        text = get_with_retry(url)
-        if not text:
+        rows = None
+        for attempt in range(3):
+            text = get_with_retry(url, retries=2)
+            if not text:
+                break
+            try:
+                parsed = json.loads(text)
+            except Exception:
+                parsed = None
+            if parsed == []:          # 正常翻到末页
+                end = True
+                break
+            if _valid_market_page(parsed):
+                rows = parsed
+                break
+            print(f"[警告] 新浪第 {page} 页脏响应(第 {attempt + 1}/3 次): "
+                  f"type={type(parsed).__name__}", file=sys.stderr)
+            time.sleep(0.3 * (attempt + 1))
+        if end:
             break
-        try:
-            rows = json.loads(text)
-        except Exception:
-            break
-        if not rows:
-            break
+        if rows is None:
+            dirty_pages += 1
+            print(f"[警告] 跳过脏分页 page={page} (连续 {dirty_pages}/3)", file=sys.stderr)
+            if dirty_pages >= 3:
+                break
+            page += 1
+            continue
+        dirty_pages = 0
         for row in rows:
             if "name" in row:
                 row["name"] = clean_name(row["name"])
         all_rows.extend(rows)
         page += 1
-        if page > 80:
-            break
 
+    clean = clean_market_rows(all_rows)
     dedup = {}
-    for r in all_rows:
-        sym = r.get("symbol")
-        if not sym:
-            continue
+    for r in clean:
+        sym = r["symbol"]
         old = dedup.get(sym)
         if old is None or (float(r.get("trade", 0) or 0) > 0
                            and float(old.get("trade", 0) or 0) <= 0):
@@ -264,7 +312,7 @@ def is_trade_session():
 
 def load_history(market_rows, force_refresh=False):
     """加载全市场历史K线，优先读缓存。"""
-    symbols = [r["symbol"] for r in market_rows]
+    symbols = [r["symbol"] for r in clean_market_rows(market_rows)]
     trade_date = deep_cache_date()
 
     if not force_refresh:
@@ -395,7 +443,7 @@ def section(title):
 def cmd_newhigh(market_rows, history, args):
     color = not args.no_color
     results = []
-    for r in market_rows:
+    for r in clean_market_rows(market_rows):
         sym = r["symbol"]
         if float(r.get("trade", 0)) <= 0:
             continue
@@ -443,7 +491,7 @@ def cmd_gain(market_rows, history, args):
     board_filter = args.board
     label = {0: "当日", 5: "5日", 10: "10日"}.get(days, f"{days}日")
     results = []
-    for r in market_rows:
+    for r in clean_market_rows(market_rows):
         sym = r["symbol"]
         if float(r.get("trade", 0)) <= 0:
             continue
@@ -497,7 +545,7 @@ def cmd_volume(market_rows, history, args):
     days = args.days
     label = {1: "1日", 2: "2日累计", 3: "3日累计"}.get(days, f"{days}日累计")
     results = []
-    for r in market_rows:
+    for r in clean_market_rows(market_rows):
         sym = r["symbol"]
         if float(r.get("trade", 0)) <= 0:
             continue
@@ -582,7 +630,7 @@ def streak_count(hist, threshold):
 def cmd_limitup(market_rows, history, args):
     color = not args.no_color
     limit_up, limit_down, near_up = [], [], []
-    for r in market_rows:
+    for r in clean_market_rows(market_rows):
         sym = r["symbol"]
         price = float(r.get("trade", 0))
         if price <= 0:

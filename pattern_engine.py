@@ -62,7 +62,7 @@ def fetch_full_kline(symbol):
 
 def load_full_kline(market_rows, force_refresh=False):
     """加载全市场完整K线，优先读缓存。"""
-    symbols = [r["symbol"] for r in market_rows]
+    symbols = [r["symbol"] for r in az.clean_market_rows(market_rows)]
     trade_date = az.deep_cache_date()
     path = _full_cache_path(trade_date)
 
@@ -436,6 +436,9 @@ def overlay_live_bar(klines, market_rows, live_date=None, force=False):
     全市场零额外网络请求。force=True 用于收盘后实测叠加逻辑。
     """
     if not klines or not market_rows:
+        return klines, 0, None
+    market_rows = az.clean_market_rows(market_rows)
+    if not market_rows:
         return klines, 0, None
     if live_date is None:
         try:

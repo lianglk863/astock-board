@@ -59,19 +59,19 @@ def board_of(sym):
 
 
 def _dedup_market(rows):
-    """按 symbol 去重保险，防止任何上游/回退快照带入重复代码。"""
+    """先过滤脏行，再按 symbol 去重，防止上游/回退快照带入脏响应或重复代码。"""
+    raw = rows if isinstance(rows, (list, tuple)) else []
+    clean = az.clean_market_rows(raw)
     seen = {}
-    for r in rows or []:
-        sym = r.get("symbol")
-        if not sym:
-            continue
+    for r in clean:
+        sym = r["symbol"]
         old = seen.get(sym)
         if old is None or (float(r.get("trade", 0) or 0) > 0
                            and float(old.get("trade", 0) or 0) <= 0):
             seen[sym] = r
     out = list(seen.values())
-    if len(out) != len(rows or []):
-        print(f"[去重] 行情快照 {len(rows or [])} 行 -> {len(out)} 只唯一代码", file=sys.stderr)
+    if len(out) != len(raw):
+        print(f"[清洗去重] 行情快照 {len(raw)} 行 -> {len(out)} 只唯一代码", file=sys.stderr)
     return out
 
 
