@@ -507,6 +507,7 @@ def build(force=False):
     if 0 < len(stocks) < 5000:
         warnings.append(f"有效股票仅 {len(stocks)} 只（低于 5000 只门槛），可能漏股")
     data = {
+        "tier": "full",
         "generated": datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "generated_ts": int(time.time()),  # epoch 秒，与时区无关，供前端新鲜度自检
         "quote_time": ts,

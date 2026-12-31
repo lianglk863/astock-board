@@ -1,5 +1,5 @@
-# 盘中每 10 分钟轻量刷新（GitHub Actions 排队后实际约 10–15 分钟）：
-# 实时快照 + 涨停池 + 分时 + 财联社电报 → 构建看板 → 部署 GitHub Pages
+# 盘中每 10 分钟完整档（深度）：全市场行情 + 分时重抓 + 实时bar叠加 + 形态 + 涨停池 + 共振
+# 与 snapshot.yml（每 5 分钟轻量快照）共享 concurrency.group，串行发布，避免互相覆盖
 # UTC 01:00-07:55 = 北京时间 09:00-15:55（周一至周五）
 name: refresh
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: refresh
+  group: astock-pages
   # 取消进行中任务会导致 3–6 分钟构建被中途掐断、数据断更；排队等待优于取消
   cancel-in-progress: false
 
@@ -103,8 +103,11 @@ jobs:
       - name: 上传构建产物
         uses: actions/upload-pages-artifact@v3
         with:
+          name: pages-full
           path: dashboard
 
       - name: 部署到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-full

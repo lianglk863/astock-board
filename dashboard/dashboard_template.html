@@ -480,7 +480,7 @@ document.getElementById('subtitle').innerHTML=
   (klive
     ? `<b style="color:#3fb950">日K含当日实时bar ${ldate}（盘中随价重算）</b>`
     : `<b style="color:#8b949e">日K/形态 ${qdate} 收盘</b>`)+
-  `<br>涨跌平 ${ov.up}/${ov.down}/${ov.flat}（平盘含停牌）· 快照约每10–15分钟刷新 · 生成于 ${DATA.generated}`;
+  `<br>涨跌平 ${ov.up}/${ov.down}/${ov.flat}（平盘含停牌）· ${DATA.tier==='snapshot'?'快照档':'深度档'} · 行情约每5分钟、深度约每10分钟刷新 · 生成于 ${DATA.generated}`;
 const stats=[
   {num:ov.up,lbl:'上涨家数',c:'up'},
   {num:ov.down,lbl:'下跌家数',c:'down'},

@@ -13,6 +13,7 @@ refresh_dashboard.py - 供定时任务每10分钟调用：刷新看板数据并�
 用法:
     python3 refresh_dashboard.py            # 智能刷新（推荐，定时任务用）
     python3 refresh_dashboard.py --force     # 强制重抓所有深度数据
+    python3 refresh_dashboard.py --snapshot  # 60秒档轻量快照（深度字段复用上一版）
 """
 import argparse
 import os
@@ -94,7 +95,33 @@ def build_quality_ok():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="强制重抓所有深度数据")
+    ap.add_argument("--snapshot", action="store_true", help="轻量快照档：只刷新行情/涨停池/共振，复用上一版深度")
     args = ap.parse_args()
+
+    if args.snapshot:
+        # 快照档不恢复113MB深度缓存、不重抓分时/K线，目标 60 秒内发布一次新鲜行情
+        py = sys.executable
+        print("===== 轻量快照档 =====", flush=True)
+        r = subprocess.run([py, os.path.join(ROOT, "snapshot_data.py")], cwd=ROOT)
+        if r.returncode == 2:
+            print("[跳过] 暂无可用上一版或跨交易日，等完整档重建（不视为失败）", flush=True)
+            return 0
+        if r.returncode != 0:
+            print("[中止] 轻量快照数据生成失败，保留云端旧版", flush=True)
+            return 1
+        if not run([py, os.path.join(DASH, "build.py"), "--snapshot"], "注入快照看板模板"):
+            print("[中止] 模板注入失败，保留云端旧版", flush=True)
+            return 1
+        pub_ok, why = build_quality_ok()
+        if not pub_ok:
+            print(f"[拦截] 本次不发布，保留云端旧版: {why}", flush=True)
+            return 1
+        if os.environ.get("PUBLISH_MODE") == "actions":
+            print("[Actions] 快照数据生成完毕，Pages 部署交给 workflow", flush=True)
+        elif os.path.exists(SKILL_PUBLISH):
+            run(["node", SKILL_PUBLISH, "--dir", DASH, "--port", "3000"], "发布到云端")
+        print(f"===== 快照档完成 {time.strftime('%Y-%m-%d %H:%M:%S')} =====", flush=True)
+        return 0
 
     kline_date = latest_trade_date()     # 深度缓存锁定交易日
     live_date = live_trade_date()        # 实时交易日（盘中即当天）

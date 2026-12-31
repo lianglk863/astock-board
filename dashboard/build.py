@@ -5,6 +5,7 @@
 用法:
     python3 build.py            # 用缓存数据生成
     python3 build.py --refresh  # 强制刷新历史数据后生成
+    python3 build.py --snapshot # 只注入 snapshot_data.py 产出的轻量快照，不重算深度数据
 """
 import argparse
 import json
@@ -24,12 +25,14 @@ ROOT = os.path.dirname(DIR)
 def main():
     ap = argparse.ArgumentParser(description="构建看板")
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--snapshot", action="store_true", help="只注入已生成的轻量快照 data.json")
     args = ap.parse_args()
 
-    cmd = [sys.executable, os.path.join(ROOT, "dashboard_data.py")]
-    if args.refresh:
-        cmd.append("--refresh")
-    subprocess.run(cmd, check=True)
+    if not args.snapshot:
+        cmd = [sys.executable, os.path.join(ROOT, "dashboard_data.py")]
+        if args.refresh:
+            cmd.append("--refresh")
+        subprocess.run(cmd, check=True)
 
     template = os.path.join(DIR, "dashboard_template.html")
     data_file = os.path.join(DIR, "data.json")
@@ -41,6 +44,7 @@ def main():
     # 构建版本戳：每次构建唯一，写入 version.json 供页面比对旧缓存
     build_id = datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S")
     ver = {
+        "tier": dobj.get("tier", "full"),
         "build_id": build_id,
         "generated": dobj.get("generated", ""),
         "generated_ts": dobj.get("generated_ts") or int(time.time()),

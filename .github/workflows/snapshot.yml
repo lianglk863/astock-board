@@ -1,0 +1,62 @@
+# 盘中每 5 分钟轻量快照：全市场行情 + 涨停池 + 财联社共振，深度字段复用上一版
+# 目标单轮 ≤ 60 秒（含 runner 启动约 90 秒），不恢复 113MB 深度缓存、不重抓分时/K线
+# UTC 01:00-07:55 = 北京时间 09:00-15:55（周一至周五）
+# 与 refresh.yml 共享 concurrency.group，两档串行发布，杜绝旧深度覆盖新快照
+name: snapshot
+
+on:
+  schedule:
+    - cron: '*/5 1-7 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: astock-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      TZ: Asia/Shanghai
+      HTTP_PROXY: ${{ secrets.HTTP_PROXY }}
+      HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install requests
+
+      - name: 轻量快照并构建看板
+        env:
+          PUBLISH_MODE: actions
+          CLS_SITE: ${{ secrets.CLS_SITE }}
+          CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
+        run: python refresh_dashboard.py --snapshot
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传快照构建产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-snapshot
+          path: dashboard
+
+      - name: 部署快照到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-snapshot
