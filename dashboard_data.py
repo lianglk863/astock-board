@@ -52,6 +52,8 @@ except ImportError:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE_DIR, "dashboard", "data.json")
 MARKET_SNAPSHOT = os.path.join(BASE_DIR, ".astock_cache", "market_snapshot.json")
+# 本轮构建的局部失败/降级告警，最终写入 DATA.warnings 并在页面顶部显式提示
+WARNINGS = []
 
 
 def board_of(sym):
@@ -94,14 +96,18 @@ def _fetch_market_safe():
             snap = _dedup_market(json.load(open(MARKET_SNAPSHOT, encoding="utf-8")))
             snap_priced = sum(1 for r in snap if float(r.get("trade", 0)) > 0)
             if snap_priced >= 1000:
-                print(f"实时行情异常(仅{priced}只有效)，回退到快照({snap_priced}只)", file=sys.stderr)
+                msg = f"实时行情异常(仅{priced}只有效)，已回退到旧快照({snap_priced}只)"
+                print(msg, file=sys.stderr)
+                WARNINGS.append(msg)
                 return snap
         except Exception:
             pass
+    WARNINGS.append(f"实时行情异常(仅{priced}只有效)且无可用快照，数据可能滞后")
     return market
 
 
 def build(force=False):
+    WARNINGS.clear()
     print("拉取全市场数据...", file=sys.stderr)
     market = _fetch_market_safe()
     if not market:
@@ -488,6 +494,18 @@ def build(force=False):
     kline_date = live_date if kline_live else quote_date
     pattern_date = live_date if n_live else quote_date
     pattern_live = bool(n_live)
+    # 脏分页/漏股/快照回退必须前端可见，避免静默发布少股或旧快照版本
+    warnings = list(WARNINGS)
+    st = getattr(az, "LAST_FETCH_STATS", {}) or {}
+    dirty = int(st.get("dirty_pages", 0) or 0)
+    skipped = int(st.get("skipped_pages", 0) or 0)
+    if dirty or skipped:
+        warnings.append(
+            f"行情源脏响应 {dirty} 次、跳过 {skipped} 页，可能漏股"
+            f"（原始 {st.get('raw_rows', 0)} 行、唯一 {st.get('unique', 0)} 只）"
+        )
+    if 0 < len(stocks) < 5000:
+        warnings.append(f"有效股票仅 {len(stocks)} 只（低于 5000 只门槛），可能漏股")
     data = {
         "generated": datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "generated_ts": int(time.time()),  # epoch 秒，与时区无关，供前端新鲜度自检
@@ -513,7 +531,7 @@ def build(force=False):
         "pattern_results": pattern_results,
         "multi_resonance": multi_resonance,
         "alerts": alerts,
-        "warnings": [],          # 局部失败提示（如共振数据失败），前端显式告警而非静默空数组
+        "warnings": warnings,    # 脏分页/漏股/回退/共振失败均显式告警，前端顶部展示
         "kline": kline_map,
         # code -> symbol 映射，供详情页按代码反查（涨停/形态/榜单各表字段不一）
         "sym_map": {r["code"]: r["symbol"] for r in market if r.get("code")},

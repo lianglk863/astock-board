@@ -52,8 +52,16 @@ def main():
     with open(os.path.join(DIR, "version.json"), "w", encoding="utf-8") as f:
         json.dump(ver, f, ensure_ascii=False, separators=(",", ":"))
 
+    # 安全注入：外部财联社电报/题材文本可能含 </script>、<!--、U+2028/2029，
+    # 直接拼进 <script>const DATA = __DATA__;</script> 会截断脚本或破坏 HTML 解析。
+    # JSON 文本里 < > & 只可能出现在字符串值内，转成 \uXXXX 转义不改变 JSON 语义与页面展示。
+    safe_data = (data.replace("&", "\\u0026")
+                     .replace("<", "\\u003c")
+                     .replace(">", "\\u003e")
+                     .replace("\u2028", "\\u2028")
+                     .replace("\u2029", "\\u2029"))
     # 先替换版本戳，再注入数据（避免数据内容意外命中占位符）
-    html = html.replace("__BUILD_ID__", build_id).replace("__DATA__", data)
+    html = html.replace("__BUILD_ID__", build_id).replace("__DATA__", safe_data)
     open(out, "w", encoding="utf-8").write(html)
     # 同步到 index.html：发布服务以 index.html 为首页，必须保持一致，
     # 否则定时刷新只更新 dashboard.html 而线上仍是旧首页。

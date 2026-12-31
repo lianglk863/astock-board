@@ -453,13 +453,19 @@ const BUILD_ID = '__BUILD_ID__';
   setInterval(()=>checkVersion(false),5*60*1000); // 页面内每5分钟只提示，不打断看盘
 })();
 
+// 外部文本（财联社电报/题材/涨停原因/行情名称）统一 HTML 转义，防止破版与注入
+function esc(v){
+  return String(v==null?'':v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function fnum(v,d=2){return v==null?'-':Number(v).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function sign(v,d=2){return v==null?'-':(v>0?'+':'')+fnum(v,d)}
 function cls(v){return v>0?'up':v<0?'down':''}
 function color(v){return v>0?'#f85149':v<0?'#3fb950':'#8b949e'}
 // 可点击股票名
 function slink(code,name){
-  return `<span class="stock-link" data-code="${code}">${name}</span>`;
+  return `<span class="stock-link" data-code="${esc(code)}">${esc(name)}</span>`;
 }
 
 // ===== 概览 =====
@@ -491,21 +497,21 @@ document.getElementById('overview').innerHTML=stats.map(s=>
   const hlBox=document.getElementById('clsHeadline');
   if(hl.title){
     hlBox.innerHTML=`<div class="headline-wrap">
-      <h2><span class="hl-tag">${hl.time||'最新'}</span>${hl.title}</h2></div>`;
+      <h2><span class="hl-tag">${esc(hl.time||'最新')}</span>${esc(hl.title)}</h2></div>`;
   }else{hlBox.innerHTML='<div class="note">暂无头条数据</div>';}
   document.getElementById('clsFlash').innerHTML=flash.text
-    ?`<span class="fl-tag">快讯 ${flash.time||''}</span>${flash.text}`:'';
+    ?`<span class="fl-tag">快讯 ${esc(flash.time||'')}</span>${esc(flash.text)}`:'';
   document.getElementById('clsBullets').innerHTML=bullets.map(b=>{
     const r=b.reading||0; const rh=r>=10000?(r/10000).toFixed(1)+'W':(r||'');
-    return `<div class="bullet-item"><span class="bt">${b.time||''}</span>
-      <span class="bttl" data-tele-title="${encodeURIComponent(b.title||'')}" data-tele-content="${encodeURIComponent(b.content||'')}">${b.title||''}</span>
+    return `<div class="bullet-item"><span class="bt">${esc(b.time||'')}</span>
+      <span class="bttl" data-tele-title="${encodeURIComponent(b.title||'')}" data-tele-content="${encodeURIComponent(b.content||'')}">${esc(b.title||'')}</span>
       <span class="br">阅${rh}</span></div>`;
   }).join('');
   const hls=cls.hot_lines||[];
   const officialExt=cls.ext_mode==='official';
   document.getElementById('clsHotlines').innerHTML=hls.length
     ?`<span style="color:var(--muted);font-size:11px">${officialExt?'官方题材热度':'风口主线'}</span>`+hls.map(x=>
-      `<span class="hotline-chip" title="${(x.desc||'').replace(/"/g,'&quot;')}">${x.name} <b>${(x.age||'').replace(' ','')}</b></span>`).join('')
+      `<span class="hotline-chip" title="${esc(x.desc)}">${esc(x.name)} <b>${esc((x.age||'').replace(' ',''))}</b></span>`).join('')
     :(officialExt?'<div class="note" style="margin-top:8px">扩展栏目中的 VIP研报 需配置镜像站；电报、头条、快讯与题材热度已默认启用。</div>':'');
   // 点击 bullet 打开原文弹窗
   document.getElementById('clsBullets').addEventListener('click',e=>{
@@ -514,7 +520,7 @@ document.getElementById('overview').innerHTML=stats.map(s=>
     const content=decodeURIComponent(el.dataset.teleContent||'')||title;
     if(window.__resShowTele)window.__resShowTele([{title,content,time:el.querySelector?'' :''}],'财联社快讯');
     else{ // 共振弹窗尚未初始化时的兜底
-      document.getElementById('teleBody').innerHTML=`<div class="tele-item"><div class="tele-title">${title}</div><div class="tele-content">${content}</div></div>`;
+      document.getElementById('teleBody').innerHTML=`<div class="tele-item"><div class="tele-title">${esc(title)}</div><div class="tele-content">${esc(content)}</div></div>`;
       document.getElementById('teleTitle').textContent='财联社快讯';
       document.getElementById('teleMask').classList.add('show');
     }
@@ -560,7 +566,7 @@ function roleBadge(r){
   return '<span class="badge follow">跟风</span>';
 }
 function conceptTags(arr){
-  return (arr||[]).slice(0,4).map(c=>`<span class="concept-tag">${c}</span>`).join('');
+  return (arr||[]).slice(0,4).map(c=>`<span class="concept-tag">${esc(c)}</span>`).join('');
 }
 let curLu='detail';
 function renderLu(){
@@ -569,28 +575,28 @@ function renderLu(){
     h=`<table><thead><tr><th>#</th><th>名称</th><th>行业</th><th>连板</th><th>角色</th><th>封板</th><th>封单(亿)</th><th>炸板</th><th>涨停原因/概念</th></tr></thead><tbody>`;
     (lu.leaders||[]).forEach((x,i)=>{
       const sb=x.streak>=2?`<span class="badge fire">${x.streak}连板</span>`:'首板';
-      h+=`<tr><td>${i+1}</td><td>${slink(x.code,x.name)}<br><span style="color:var(--muted);font-size:10px">${x.code}</span></td>
-        <td>${x.industry}</td><td>${sb}</td><td>${roleBadge(x.role)}</td>
-        <td>${x.seal_time}</td><td>${fnum(x.fund)}</td><td>${x.bomb}</td>
-        <td class="reason-cell" title="${x.reason}">${(x.concepts&&x.concepts.length)?conceptTags(x.concepts):x.reason}</td></tr>`;
+      h+=`<tr><td>${i+1}</td><td>${slink(x.code,x.name)}<br><span style="color:var(--muted);font-size:10px">${esc(x.code)}</span></td>
+        <td>${esc(x.industry)}</td><td>${sb}</td><td>${roleBadge(x.role)}</td>
+        <td>${esc(x.seal_time)}</td><td>${fnum(x.fund)}</td><td>${esc(x.bomb)}</td>
+        <td class="reason-cell" title="${esc(x.reason)}">${(x.concepts&&x.concepts.length)?conceptTags(x.concepts):esc(x.reason)}</td></tr>`;
     });
     h+='</tbody></table>';
   }else if(curLu==='concept'){
     h=`<div class="note" style="margin:0 0 8px">相同概念有 2 只以上涨停即为"共振题材"，涨停家数越多、连板越高，题材越可能是当日主线。</div>`;
     h+=`<table><thead><tr><th>#</th><th>概念题材</th><th>涨停数</th><th>最高连板</th><th>龙头</th><th>跟风个股</th></tr></thead><tbody>`;
     (lu.concept_board||[]).forEach((x,i)=>{
-      h+=`<tr><td>${i+1}</td><td class="name-cell"><span class="concept-tag">${x.concept}</span></td>
+      h+=`<tr><td>${i+1}</td><td class="name-cell"><span class="concept-tag">${esc(x.concept)}</span></td>
         <td><b class="up">${x.count}</b></td><td>${x.max_streak}板</td>
-        <td>${x.leader}</td><td class="reason-cell">${x.stocks.join('、')}</td></tr>`;
+        <td>${esc(x.leader)}</td><td class="reason-cell">${esc(x.stocks.join('、'))}</td></tr>`;
     });
     h+='</tbody></table>';
   }else if(curLu==='industry'){
     h=`<div class="note" style="margin:0 0 8px">按行业统计涨停家数，反映资金在哪些行业集中发力。</div>`;
     h+=`<table><thead><tr><th>#</th><th>行业板块</th><th>涨停数</th><th>最高连板</th><th>板块龙头</th><th>涨停个股</th></tr></thead><tbody>`;
     (lu.industry_board||[]).forEach((x,i)=>{
-      h+=`<tr><td>${i+1}</td><td class="name-cell">${x.industry}</td>
+      h+=`<tr><td>${i+1}</td><td class="name-cell">${esc(x.industry)}</td>
         <td><b class="up">${x.count}</b></td><td>${x.max_streak}板</td>
-        <td>${x.leader}</td><td class="reason-cell">${x.stocks.join('、')}</td></tr>`;
+        <td>${esc(x.leader)}</td><td class="reason-cell">${esc(x.stocks.join('、'))}</td></tr>`;
     });
     h+='</tbody></table>';
   }else if(curLu==='leader'){
@@ -598,9 +604,9 @@ function renderLu(){
     h+=`<table><thead><tr><th>#</th><th>名称</th><th>行业</th><th>连板</th><th>角色</th><th>得分</th><th>封板</th><th>封单(亿)</th></tr></thead><tbody>`;
     (lu.top_leaders||[]).forEach((x,i)=>{
       const sb=x.streak>=2?`${x.streak}连板`:'首板';
-      h+=`<tr><td>${i+1}</td><td>${slink(x.code,x.name)}<br><span style="color:var(--muted);font-size:10px">${x.code}</span></td>
-        <td>${x.industry}</td><td>${sb}</td><td>${roleBadge(x.role)}</td>
-        <td><b>${x.score}</b></td><td>${x.seal_time}</td><td>${fnum(x.fund)}</td></tr>`;
+      h+=`<tr><td>${i+1}</td><td>${slink(x.code,x.name)}<br><span style="color:var(--muted);font-size:10px">${esc(x.code)}</span></td>
+        <td>${esc(x.industry)}</td><td>${sb}</td><td>${roleBadge(x.role)}</td>
+        <td><b>${x.score}</b></td><td>${esc(x.seal_time)}</td><td>${fnum(x.fund)}</td></tr>`;
     });
     h+='</tbody></table>';
   }
@@ -780,20 +786,20 @@ const RES=DATA.resonance||{};
   ];
   note.innerHTML=`财联社电报更新 ${RES.news_updated||'-'} · 共 ${RES.news_count||0} 条 · 盘面截止 ${RES.quote_date||'-'} 收盘　`+
     defs.map(d=>`<span style="margin-right:12px">${d.label} <b style="color:${d.color}">${d.n}</b></span>`).join('')+
-    (RES.live_note?`<div style="margin-top:6px;color:var(--muted);font-size:11px">${RES.live_note}；待验证已排除实时普涨的题材。</div>`:'')+
+    (RES.live_note?`<div style="margin-top:6px;color:var(--muted);font-size:11px">${esc(RES.live_note)}；待验证已排除实时普涨的题材。</div>`:'')+
     (!vipOn?`<div style="margin-top:6px;color:var(--muted);font-size:11px">VIP研报维度需配置镜像站后启用，当前按电报与盘面判断。</div>`:'');
   let cur='mainline'; // 默认展示「共振主线」，与下方 active 对齐
   tabs.innerHTML=defs.map(d=>`<div class="tab${d.k===cur?' active':''}" data-k="${d.k}">${d.label} <span class="row-count">${d.n}</span></div>`).join('');
   function leaderCell(row){
     const l=row.leader;
     if(!l||!l.name)return '<span style="color:#8b949e">—</span>';
-    return slink(l.code||'',l.name)+(l.label?` <span class="badge lead">${l.label}</span>`:(l.streak?` <span class="badge warn">${l.streak}板</span>`:''));
+    return slink(l.code||'',l.name)+(l.label?` <span class="badge lead">${esc(l.label)}</span>`:(l.streak?` <span class="badge warn">${l.streak}板</span>`:''));
   }
   function newsCell(row){
     const n=row.news||[];
     if(!n.length)return '<span style="color:#8b949e">—</span>';
     const it=n[0];
-    return `<span class="res-theme" data-tele="${encodeURIComponent(row.theme)}" data-idx="0">${(it.title||'').slice(0,32)}</span>`;
+    return `<span class="res-theme" data-tele="${encodeURIComponent(row.theme)}" data-idx="0">${esc((it.title||'').slice(0,32))}</span>`;
   }
   function render(){
     const arr=RES[cur]||[];
@@ -806,7 +812,7 @@ const RES=DATA.resonance||{};
       arr.forEach((row,i)=>{
         const dims=(row.dims||[]).map(d=>`<span class="badge ${d==='研报'?'mid':d==='电报'?'fire':'lead'}" style="margin-right:2px">${d}</span>`).join('');
         tbl+=`<tr><td>${i+1}</td>
-          <td><span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">${row.theme}</span></td>
+          <td><span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">${esc(row.theme)}</span></td>
           <td style="text-align:left">${dims}</td>
           <td class="res-num"><b style="color:#d2a8ff">${row.vip_count||0}</b></td>
           <td class="res-num">${row.news_count} <span style="color:var(--muted);font-size:10px">阅${heatTxt(row.news_heat)}</span></td>
@@ -815,7 +821,7 @@ const RES=DATA.resonance||{};
           <td><span class="res-theme" data-tele="${encodeURIComponent('__vip__'+row.theme)}">研报</span> · <span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">电报</span></td></tr>`;
         mob+=`<div class="res-mobile" style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="res-theme" style="font-size:14px" data-tele="${encodeURIComponent(row.theme)}">${i+1}. ${row.theme}</span>
+            <span class="res-theme" style="font-size:14px" data-tele="${encodeURIComponent(row.theme)}">${i+1}. ${esc(row.theme)}</span>
             <span style="font-size:11px">${dims}</span></div>
           <div style="display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)">
             <span>研报 <b style="color:#d2a8ff">${row.vip_count||0}</b></span>
@@ -831,15 +837,15 @@ const RES=DATA.resonance||{};
       tbl=`<table><thead><tr><th>#</th><th>股票</th><th>来源</th><th>偏空度</th><th>时间</th><th>电报标题</th><th>操作</th></tr></thead><tbody>`;
       arr.forEach((r,i)=>{
         const pc=r.pool==='自选股'?'pool-watch':r.pool==='关注池'?'pool-focus':'pool-market';
-        tbl+=`<tr><td>${i+1}</td><td>${slink(r.code,r.name)}</td><td><span class="pool-badge ${pc}">${r.pool}</span></td>
-          <td><b style="color:#ff9b95">${r.signal}</b></td><td>${r.time||''}</td>
-          <td style="text-align:left;font-size:12px">${(r.title||'').slice(0,40)}</td>
-          <td><span class="res-theme" data-tele="${encodeURIComponent('__risk__'+r.code)}" data-id="r${r.id||''}">原文</span></td></tr>`;
+        tbl+=`<tr><td>${i+1}</td><td>${slink(r.code,r.name)}</td><td><span class="pool-badge ${pc}">${esc(r.pool)}</span></td>
+          <td><b style="color:#ff9b95">${esc(r.signal)}</b></td><td>${esc(r.time||'')}</td>
+          <td style="text-align:left;font-size:12px">${esc((r.title||'').slice(0,40))}</td>
+          <td><span class="res-theme" data-tele="${encodeURIComponent('__risk__'+r.code)}" data-id="r${esc(r.id||'')}">原文</span></td></tr>`;
         mob+=`<div class="res-mobile" style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <div style="font-weight:600">${slink(r.code,r.name)} <span class="pool-badge ${pc}">${r.pool}</span></div>
-            <span style="color:#ff9b95;font-size:12px">偏空 ${r.signal}</span></div>
-          <div style="color:var(--muted);font-size:12px;margin-top:6px">${r.time||''} ${(r.title||'').slice(0,46)}</div>
+            <div style="font-weight:600">${slink(r.code,r.name)} <span class="pool-badge ${pc}">${esc(r.pool)}</span></div>
+            <span style="color:#ff9b95;font-size:12px">偏空 ${esc(r.signal)}</span></div>
+          <div style="color:var(--muted);font-size:12px;margin-top:6px">${esc(r.time||'')} ${esc((r.title||'').slice(0,46))}</div>
           <div style="margin-top:6px"><span class="res-theme" data-tele="${encodeURIComponent('__risk__'+r.code)}" data-id="r${r.id||''}">查看原文 ›</span></div>
         </div>`;
       });
@@ -849,7 +855,7 @@ const RES=DATA.resonance||{};
       tbl=`<table><thead><tr><th>#</th><th>题材</th><th>消息数</th><th>涨停数</th><th>板块强</th><th>最高连板</th><th>龙头</th><th>最新电报</th><th>操作</th></tr></thead><tbody>`;
       arr.forEach((row,i)=>{
         tbl+=`<tr><td>${i+1}</td>
-          <td><span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">${row.theme}</span></td>
+          <td><span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">${esc(row.theme)}</span></td>
           <td class="res-num"><b>${row.news_count}</b> <span class="res-bar" style="width:${(row.news_count||0)/barmax*30}px"></span></td>
           <td class="res-num">${row.limitup_count}</td>
           <td class="res-num">${row.board_strength}</td>
@@ -860,7 +866,7 @@ const RES=DATA.resonance||{};
         const it=(row.news||[])[0];
         mob+=`<div class="res-mobile" style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="res-theme" style="font-size:14px" data-tele="${encodeURIComponent(row.theme)}">${i+1}. ${row.theme}</span>
+            <span class="res-theme" style="font-size:14px" data-tele="${encodeURIComponent(row.theme)}">${i+1}. ${esc(row.theme)}</span>
             <span style="color:#8b949e;font-size:11px">${cur==='pending'?'待验证':cur==='divergence'?'背离':'主线'}</span></div>
           <div style="display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)">
             <span>消息 <b style="color:var(--text)">${row.news_count}</b></span>
@@ -869,7 +875,7 @@ const RES=DATA.resonance||{};
             <span>连板 <b style="color:var(--text)">${row.max_streak||'-'}</b></span></div>
           ${cur==='pending'&&row.live?`<div style="margin-top:6px;font-size:11px;color:var(--muted)">实时盘面复核：${row.live.n} 只成分股 · 平均 <b style="color:${row.live.avg_pct>=0?'#f85149':'#3fb950'}">${row.live.avg_pct>=0?'+':''}${row.live.avg_pct}%</b> · 上涨 ${Math.round(row.live.up_ratio*100)}%</div>`:''}
           <div style="margin-top:8px;font-size:12px">龙头 ${leaderCell(row)}</div>
-          ${it?`<div style="margin-top:6px;color:var(--muted);font-size:12px">最新：${(it.title||'').slice(0,40)}</div>`:''}
+          ${it?`<div style="margin-top:6px;color:var(--muted);font-size:12px">最新：${esc((it.title||'').slice(0,40))}</div>`:''}
           <div style="margin-top:8px"><span class="res-theme" data-tele="${encodeURIComponent(row.theme)}">看原文 ›</span></div>
         </div>`;
       });
@@ -885,18 +891,21 @@ const RES=DATA.resonance||{};
   // 通用原文弹窗渲染（供共振卡片、实时头条共用）
   window.__resShowTele=function(items,title,source){
     const body=document.getElementById('teleBody');
-    document.getElementById('teleTitle').innerHTML=title+(items&&items.length?` <small>共 ${items.length} 条</small>`:'');
+    document.getElementById('teleTitle').innerHTML=esc(title)+(items&&items.length?` <small>共 ${items.length} 条</small>`:'');
     if(!items||!items.length){body.innerHTML='<div class="note">暂无原文。</div>';}
     else{
       body.innerHTML=items.map(it=>{
-        const stocks=(it.stocks||[]).map(s=>`<span class="stock-link" data-code="${s.code}">${s.name}</span>`).join(' ');
-        const meta=it.column?`<span class="badge mid">${it.column}</span> `:(it.reading?`<span style="color:var(--muted);font-size:11px">阅${it.reading>=10000?(it.reading/10000).toFixed(1)+'W':it.reading}</span> `:'');
+        const stocks=(it.stocks||[]).map(s=>slink(s.code,s.name)).join(' ');
+        const meta=it.column?`<span class="badge mid">${esc(it.column)}</span> `:(it.reading?`<span style="color:var(--muted);font-size:11px">阅${it.reading>=10000?(it.reading/10000).toFixed(1)+'W':it.reading}</span> `:'');
         return `<div class="tele-item">
-          <div><span class="tele-time">${it.time||''}</span>${meta}<span class="tele-title">${it.title||''}</span></div>
-          <div class="tele-content">${it.content||''}</div>
+          <div><span class="tele-time">${esc(it.time||'')}</span>${meta}<span class="tele-title">${esc(it.title||'')}</span></div>
+          <div class="tele-content">${esc(it.content||'')}</div>
           ${stocks?`<div class="tele-stocks">关联：${stocks}</div>`:''}
         </div>`;
-      }).join('')+(source||(RES.cls||{}).site||RES.cls_site?`<div class="note">来源：<a href="${source||(RES.cls||{}).site||RES.cls_site}" target="_blank" style="color:var(--accent)">财联社</a></div>`:'');
+      }).join('')+(function(){
+        const src=source||(RES.cls||{}).site||RES.cls_site||'';
+        return /^https?:\/\//i.test(src)?`<div class="note">来源：<a href="${esc(src)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">财联社</a></div>`:'';
+      })();
     }
     document.getElementById('teleMask').classList.add('show');
   };

@@ -72,6 +72,10 @@ def board_of(symbol):
 
 _SESSION_LOCAL = threading.local()
 
+# 最近一次 fetch_market_list() 的脏响应统计，供 dashboard_data 生成前端可见告警
+LAST_FETCH_STATS = {"dirty_pages": 0, "skipped_pages": 0, "raw_rows": 0,
+                    "unique": 0, "pages": 0}
+
 
 def _session():
     """每线程复用一个 Session，启用连接池复用，降低海外 runner 建连开销。"""
@@ -139,6 +143,8 @@ def fetch_market_list():
     all_rows = []
     page = 1
     dirty_pages = 0
+    dirty_attempts = 0
+    skipped_pages = 0
     end = False
     while not end and page <= 80:
         url = (f"{BASE}?page={page}&num=100&sort=symbol&asc=1&node=hs_a")
@@ -157,6 +163,7 @@ def fetch_market_list():
             if _valid_market_page(parsed):
                 rows = parsed
                 break
+            dirty_attempts += 1
             print(f"[警告] 新浪第 {page} 页脏响应(第 {attempt + 1}/3 次): "
                   f"type={type(parsed).__name__}", file=sys.stderr)
             time.sleep(0.3 * (attempt + 1))
@@ -164,6 +171,7 @@ def fetch_market_list():
             break
         if rows is None:
             dirty_pages += 1
+            skipped_pages += 1
             print(f"[警告] 跳过脏分页 page={page} (连续 {dirty_pages}/3)", file=sys.stderr)
             if dirty_pages >= 3:
                 break
@@ -185,6 +193,9 @@ def fetch_market_list():
                            and float(old.get("trade", 0) or 0) <= 0):
             dedup[sym] = r
     out = list(dedup.values())
+    global LAST_FETCH_STATS
+    LAST_FETCH_STATS = {"dirty_pages": dirty_attempts, "skipped_pages": skipped_pages,
+                        "raw_rows": len(all_rows), "unique": len(out), "pages": page - 1}
     if len(out) < 5000:
         print(f"[警告] 全市场快照唯一代码偏少: {len(out)} (原始 {len(all_rows)} 行)", file=sys.stderr)
     return out

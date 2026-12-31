@@ -70,10 +70,16 @@ def build_quality_ok():
     """
     try:
         import astock_analyze as az
-        if not az.is_trade_session():
-            return True, ""
         import json
         d = json.load(open(os.path.join(DASH, "data.json"), encoding="utf-8"))
+        # 全市场股票数下限：脏分页被跳过时会静默少股，宁可保留云端旧版
+        min_total = 5000
+        total = d.get("total") or 0
+        if total < min_total:
+            return False, (f"全市场快照仅 {total} 只（< {min_total} 只门槛），"
+                           f"疑似脏分页漏股，保留云端旧版")
+        if not az.is_trade_session():
+            return True, ""
         qd, ld = d.get("quote_date", ""), d.get("live_date", "")
         kl = d.get("kline_live", False)
         if qd != ld or not kl:
