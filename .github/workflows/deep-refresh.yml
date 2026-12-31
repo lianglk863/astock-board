@@ -50,7 +50,7 @@ jobs:
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
         run: python deep_refresh.py
 
-      - name: 保存深度缓存（供盘中每5分钟任务复用）
+      - name: 保存深度缓存（供盘中任务复用）
         uses: actions/cache/save@v4
         if: success()
         with:
