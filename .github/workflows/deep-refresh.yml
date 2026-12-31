@@ -1,0 +1,56 @@
+# 每个交易日盘前深度重抓：全市场完整日K + 历史K线 + 分时 + 财联社日级栏目
+# UTC 00:30 = 北京时间 08:30（周一至周五）；结果写入 Actions Cache 供盘中任务复用
+name: deep-refresh
+
+on:
+  schedule:
+    - cron: '30 0 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: deep-refresh
+  cancel-in-progress: false
+
+# actions: write 为 actions/cache/save 必需权限；缺失会导致缓存无法保存，盘中任务冷启动超时
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # 可选：海外 runner 若无法直连国内行情接口，配置这两个 Secrets 走国内代理
+      HTTP_PROXY: ${{ secrets.HTTP_PROXY }}
+      HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install requests
+
+      - name: 恢复深度缓存
+        uses: actions/cache/restore@v4
+        with:
+          path: .astock_cache
+          key: kline-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: kline-${{ runner.os }}-
+
+      - name: 深度重抓
+        env:
+          PUBLISH_MODE: actions
+          CLS_SITE: ${{ secrets.CLS_SITE }}
+          CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
+        run: python deep_refresh.py
+
+      - name: 保存深度缓存（供盘中每5分钟任务复用）
+        uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .astock_cache
+          key: kline-${{ runner.os }}-${{ github.run_id }}
