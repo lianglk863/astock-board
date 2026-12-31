@@ -60,6 +60,43 @@ def board_of(sym):
     return az.board_of(sym)
 
 
+def _parse_kline_rows(text):
+    """安全解析新浪日K响应：只接受长度>=30的 dict 行列表，脏响应返回 None。
+
+    新浪限流/异常时会返回 {"message": ...} 等非列表 JSON 或带脏元素的列表；
+    所有类型与字段校验都在 try 内完成，避免 len()/下标在 try 外抛 TypeError
+    中断整轮构建。
+    """
+    try:
+        rows = json.loads(text)
+        if not isinstance(rows, list) or len(rows) < 30:
+            return None
+        out = []
+        for r in rows:
+            if not isinstance(r, dict):
+                return None
+            out.append({
+                "day": str(r["day"]),
+                "open": float(r["open"]),
+                "close": float(r["close"]),
+                "low": float(r["low"]),
+                "high": float(r["high"]),
+                "volume": float(r.get("volume", 0) or 0),
+            })
+        return out
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def _valid_hist(h, full=False):
+    """校验单只股票K线缓存结构，防止脏缓存触发下标/属性异常。"""
+    if not isinstance(h, dict) or not isinstance(h.get("d"), list) or len(h["d"]) < 30:
+        return False
+    n = len(h["d"])
+    keys = ("o", "c", "l", "v") if full else ("o", "c", "v")
+    return all(isinstance(h.get(k), list) and len(h[k]) == n for k in keys)
+
+
 def _dedup_market(rows):
     """先过滤脏行，再按 symbol 去重，防止上游/回退快照带入脏响应或重复代码。"""
     raw = rows if isinstance(rows, (list, tuple)) else []
@@ -447,6 +484,7 @@ def build(force=False):
     kline_map = {}
     focus = leaderboards["涨幅榜-当日"]["all"][:6] + leaderboards["成交额榜"]["all"][:6]
     seen = set()
+    bad_kline = 0
     for s in focus:
         if len(kline_map) >= 6:
             break
@@ -456,7 +494,7 @@ def build(force=False):
         # 优先用已叠加实时bar的 full_kline（盘中含当天实时一根），省请求且口径统一；
         # 缺失时回退到直接抓取 + 实时叠加。
         fh = full_kline.get(s["symbol"])
-        if fh and len(fh.get("d", [])) >= 30:
+        if _valid_hist(fh, full=True):
             k = 60
             kline_map[s["symbol"]] = {
                 "name": s["name"], "code": s["code"],
@@ -467,25 +505,26 @@ def build(force=False):
             }
             continue
         h = hist.get(s["symbol"])
-        if not h or len(h.get("d", [])) < 30:
+        if not _valid_hist(h):
             continue
         url = f"{az.KLINE}?symbol={s['symbol']}&scale=240&ma=no&datalen=60"
         text = az.get_with_retry(url)
         if not text:
             continue
-        try:
-            rows = json.loads(text)
-        except Exception:
-            continue
-        if len(rows) < 30:  # 双保险：实时K线也不足30天则跳过
+        rows = _parse_kline_rows(text)
+        if not rows:
+            bad_kline += 1
             continue
         kline_map[s["symbol"]] = {
             "name": s["name"], "code": s["code"],
             "dates": [r["day"] for r in rows],
-            "ohlc": [[float(r["open"]), float(r["close"]), float(r["low"]), float(r["high"])]
-                     for r in rows],
-            "vol": [round(float(r.get("volume", 0)) / 1e4) for r in rows],  # 成交量(万股)
+            "ohlc": [[r["open"], r["close"], r["low"], r["high"]] for r in rows],
+            "vol": [round(r["volume"] / 1e4) for r in rows],  # 成交量(万股)
         }
+    if bad_kline:
+        msg = f"个股K线接口异常 {bad_kline} 次（非列表/字段缺失），已跳过相关K线"
+        print(msg, file=sys.stderr)
+        WARNINGS.append(msg)
 
     ts = market[0].get("ticktime", "") if market else ""
     live_date = ts[:10] if ts and len(ts) >= 10 else datetime.now(BJ_TZ).strftime("%Y-%m-%d")
