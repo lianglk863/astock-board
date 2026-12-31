@@ -4,7 +4,7 @@
    - 静态资源(echarts/图标/manifest)：缓存优先
    - detail.json.gz(带sharecode)：网络优先，成功则更新缓存，失败用缓存
 */
-const CACHE = 'astock-board-v21';
+const CACHE = 'astock-board-v22';
 /* 平台要求子资源带 sharecode，否则 403。注册 URL 携带 sharecode，
    SW 从自身 location.search 读取后给所有预缓存资源补参。 */
 const SC = (self.location.search.match(/sharecode=([^&]+)/) || [])[1] || '';
@@ -45,6 +45,7 @@ self.addEventListener('activate', e => {
 
 function isDetail(url) { return url.pathname.endsWith('detail.json.gz'); }
 function isVersion(url) { return url.pathname.endsWith('version.json'); }
+function isData(url) { return url.pathname.endsWith('data.json'); }
 function isDoc(req, url) {
   return req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/' || url.pathname.endsWith('/');
 }
@@ -69,7 +70,14 @@ self.addEventListener('fetch', e => {
 
   // version.json：始终网络优先、绝不缓存，确保旧缓存自检拿到云端真实版本
   if (isVersion(url)) {
-    e.respondWith(fetch(req).catch(() => caches.match('./version.json')));
+    e.respondWith(fetch(req, {cache:'reload'}).catch(() => caches.match('./version.json')));
+    return;
+  }
+
+  // data.json：行情快照必须网络优先、绝不写入 Cache Storage
+  // 否则自选股监控（每15分钟）即使带 no-store 也可能一直读到旧快照
+  if (isData(url)) {
+    e.respondWith(fetch(req, {cache:'reload'}));
     return;
   }
 

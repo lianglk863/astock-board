@@ -169,17 +169,34 @@ def fetch_kline(symbol):
         return symbol, None
 
 
-def get_latest_trade_date():
-    """从样本股的最新K线推断交易日，作为稳定缓存键。"""
-    text = get_with_retry(f"{KLINE}?symbol=sh600519&scale=240&ma=no&datalen=1")
+def get_latest_trade_date(days_back=0):
+    """从样本股的最新K线推断交易日，作为稳定缓存键。days_back=1 取倒数第2根。"""
+    n = max(2, int(days_back) + 1)
+    text = get_with_retry(f"{KLINE}?symbol=sh600519&scale=240&ma=no&datalen={n}")
     if text:
         try:
             rows = json.loads(text)
-            if rows:
-                return rows[-1]["day"]
+            if rows and len(rows) > days_back:
+                return rows[-1 - days_back]["day"]
         except Exception:
             pass
     return datetime.now().strftime("%Y-%m-%d")
+
+
+def deep_cache_date():
+    """全市场深度缓存（两套日K）的统一交易日键。
+
+    盘中 15:05 前新浪日K一旦提前切到当天，若按「最新日K日期」作键，
+    而盘前 08:30 deep-refresh 缓存的是上一完整交易日，就会缓存未命中、
+    导致 5 分钟任务现场冷抓 5500 只全市场数据并超时断更。
+    因此盘中/盘前固定锁定「上一完整交易日」，收盘后（>=15:05）才切到当天。
+    """
+    latest = get_latest_trade_date(days_back=0)
+    now = datetime.now()
+    hm = now.hour * 60 + now.minute
+    if hm < 15 * 60 + 5 and latest == now.strftime("%Y-%m-%d"):
+        return get_latest_trade_date(days_back=1)
+    return latest
 
 
 def live_trade_date():
@@ -225,7 +242,7 @@ def is_trade_session():
 def load_history(market_rows, force_refresh=False):
     """加载全市场历史K线，优先读缓存。"""
     symbols = [r["symbol"] for r in market_rows]
-    trade_date = get_latest_trade_date()
+    trade_date = deep_cache_date()
 
     if not force_refresh:
         cached = load_cache(trade_date)
@@ -485,8 +502,9 @@ def cmd_volume(market_rows, history, args):
     print("-" * disp_width(hl))
     for i, x in enumerate(results, 1):
         cells = [
+            # vol 单位为股，1万手 = 1e6 股（原 /10000 得万股却标成万手，放大100倍）
             pad(str(i), 4, "right"), pad(x["name"], 12), pad(x["code"], 9),
-            pad(x["board"], 10), pad(fmt(x["vol"] / 10000, 0), 14, "right"),
+            pad(x["board"], 10), pad(fmt(x["vol"] / 1e6, 0), 14, "right"),
             pad(fmt(x["amount"]), 11, "right"),
             colorize(pad(fmt(x["pct"], sign=True) + "%", 10, "right"), x["pct"], color),
         ]

@@ -69,17 +69,36 @@ THEMES = [
     {"name": "食品饮料/消费", "aliases": ["白酒", "食品饮料", "乳制品", "啤酒", "茅台", "五粮液", "免税店", "预制菜"]},
     {"name": "冷链/物流", "aliases": ["物流", "快递", "冷链", "邮政", "海外直邮"]},
     {"name": "算力/数据中心", "aliases": ["数据中心", "IDC", "服务器", "算力租赁", "超算", "云计算"]},
+    {"name": "网络安全/数据安全", "aliases": ["网络安全", "数据安全", "信息安全", "AI安全", "智能体安全", "抗量子密码", "网安", "密码", "数据加密", "防火墙", "网络攻防", "安全治理", "数据要素安全"]},
 ]
 
-# 偏空信号词（用于风险提醒）
-BEARISH = [
-    "跌", "下调", "减持", "立案", "停牌", "调查", "亏损", "暴跌", "退市", "处罚",
-    "开除", "被查", "违纪", "违规", "下滑", "下降", "减少", "风险",
-    "警示", "诉讼", "冻结", "质押", "解禁", "破发", "商誉减值", "业绩预亏", "降级",
+# 偏空信号词（用于风险提醒）：按确定性分级，避免泛词造成大面积误报
+STRONG_BEARISH = [
+    "立案", "调查", "被查", "处罚", "警示函", "警示", "违规", "违纪", "退市",
+    "亏损", "业绩预亏", "商誉减值", "减持", "诉讼", "冻结", "质押", "解禁",
+    "破发", "降级", "停牌", "暴跌", "问询函", "监管函", "开除",
 ]
+WEAK_BEARISH = ["跌", "下调", "下滑", "下降", "减少", "风险"]
+BEARISH = STRONG_BEARISH + WEAK_BEARISH
 
 # 反向词：这些词里的"跌"多为客观描述（如"跌幅收窄"），命中则降低风险判定权重
 BENIGN_HINTS = ["跌幅收窄", "止跌", "企稳", "反弹", "涨跌", "跌多涨少"]
+
+# 汇总/行情复盘类电报：正文横跨多只股票，不能作为个股风险事件来源
+SUMMARY_HINTS = [
+    "涨停分析", "午间涨停", "涨停复盘", "涨停原因", "涨停梯队", "连板分析",
+    "收评", "午评", "早盘", "复盘", "公告汇总", "龙虎榜", "涨幅榜", "跌幅榜",
+    "盘前公告", "投资日历", "大事提醒", "大事一览", "盘后汇总", "机构调研汇总",
+]
+# 免责/说明模板短语：其中「退市股」「警示」等不是个股风险信号
+DISCLAIMER_PATTERNS = [
+    r"[（(][^）)]*(?:不含|不包括)[^）)]*(?:ST|退市)[^）)]*[）)]",
+    r"不构成投资建议[。！!]?",
+    r"仅供参考[。！!]?",
+    r"风险提示[：:]?[^。；;]{0,40}",
+    r"以上(?:内容|信息|数据)不构成[^。]{0,30}",
+]
+_SENT_SPLIT = re.compile(r"[①②③④⑤⑥⑦⑧⑨⑩\n。；;！!？?]+")
 
 
 def _norm(s):
@@ -245,6 +264,7 @@ def _stock_kw(theme):
         "国企改革/央企": ["国资", "国企", "中字头", "央企"],
         "算力/数据中心": ["数据中心", "IDC", "服务器", "算力", "云计算", "光环"],
         "大飞机/航空": ["航空", "飞机", "东航", "南航", "商飞"],
+        "网络安全/数据安全": ["安全", "网安", "密码", "数据", "信创", "加密", "防务"],
     }.get(theme["name"], [])
 
 
@@ -273,12 +293,35 @@ def live_board_check(theme, live_quotes):
     }
 
 
-def _bearish_score(text):
-    """返回偏空信号强度（0 表示非偏空）。"""
+def _is_summary_news(it):
+    """汇总/复盘/涨停分析类电报不作为个股风险提醒来源。"""
+    head = (it.get("title") or "") + " " + (it.get("content") or "")[:80]
+    return any(k in head for k in SUMMARY_HINTS)
+
+
+def _clean_risk_sentence(text):
+    """剔除免责声明与模板括号（如「不含 ST 股、退市股」），避免误命中风险词。"""
     t = text or ""
+    for pat in DISCLAIMER_PATTERNS:
+        t = re.sub(pat, " ", t)
+    return t
+
+
+def _risk_sentences(text):
+    """按编号 ①②③ / 换行 / 句末标点拆句，避免整篇电报关键词互相连带。"""
+    parts = _SENT_SPLIT.split(text or "")
+    return [p.strip() for p in parts if len(p.strip()) >= 6]
+
+
+def _bearish_score(text):
+    """返回偏空信号强度（0 表示非偏空）：明确风险事件 2 分、泛词 1 分。"""
+    t = _clean_risk_sentence(text)
     score = 0
-    for b in BEARISH:
-        if b.strip() and b in t:
+    for b in STRONG_BEARISH:
+        if b and b in t:
+            score += 2
+    for b in WEAK_BEARISH:
+        if b and b in t:
             score += 1
     for g in BENIGN_HINTS:
         if g in t:
@@ -479,31 +522,41 @@ def build_resonance(data=None, cls=None):
 
     risk = []
     for it in items:
-        txt = (it.get("title", "") or "") + " " + (it.get("content", "") or "")
-        bs = _bearish_score(txt)
-        if bs <= 0:
+        # 跳过「午间涨停分析/收评/复盘/公告汇总」等汇总稿：这类稿件不是个股风险事件
+        if _is_summary_news(it):
             continue
-        tn = _norm(txt)
-        # 该电报中提到的所有 A 股个股（名字≥3字，降低误匹配）
-        mentioned = []
-        for nm, code in name2code.items():
-            if len(nm) >= 3 and nm in tn:
-                mentioned.append((code, nm))
-        for code, nm in _dedup_named(mentioned):
-            pool = "自选股" if code in watch else ("关注池" if code in focus else "全市场")
-            # 自选股/关注池必收；全市场仅在偏空信号较明确时收录
-            if pool == "全市场" and bs < 1:
+        txt = (it.get("title", "") or "") + " " + (it.get("content", "") or "")
+        # 按 ①②③ / 换行 / 分句逐句判定，杜绝全文关键词计数导致的连带误报
+        for sent in _risk_sentences(txt):
+            clean = _clean_risk_sentence(sent)
+            if _bearish_score(clean) <= 0:
                 continue
-            risk.append({
-                "code": code,
-                "name": nm if nm else code2name.get(code, code),
-                "pool": pool,
-                "signal": bs,
-                "id": it.get("id"),
-                "time": it.get("time"),
-                "title": it.get("title", "") or (it.get("content", "") or "")[:40],
-                "content": it.get("content", ""),
-            })
+            tn = _norm(clean)
+            mentioned = [(code, nm) for nm, code in name2code.items()
+                         if len(nm) >= 3 and nm in tn]
+            for code, nm in _dedup_named(mentioned):
+                # 个股局部窗口（名称前后各30字）内再做情绪判断：
+                # 同句中 A 涨停、B 收到警示函时，A 的窗口不含偏空词，不会被连带标记
+                nn = _norm(nm)
+                pos = tn.find(nn)
+                window = tn[max(0, pos - 30): pos + len(nn) + 30]
+                wbs = _bearish_score(window)
+                if wbs <= 0:
+                    continue
+                pool = "自选股" if code in watch else ("关注池" if code in focus else "全市场")
+                # 全市场仅在明确风险事件（强词2分）时收录；仅「跌/下降」等泛词不进全市场
+                if pool == "全市场" and wbs < 2:
+                    continue
+                risk.append({
+                    "code": code,
+                    "name": nm if nm else code2name.get(code, code),
+                    "pool": pool,
+                    "signal": wbs,
+                    "id": it.get("id"),
+                    "time": it.get("time"),
+                    "title": it.get("title", "") or (it.get("content", "") or "")[:40],
+                    "content": sent,
+                })
     # 去重 (code, id)，保留池优先级最高的
     pool_rank = {"自选股": 0, "关注池": 1, "全市场": 2}
     best = {}

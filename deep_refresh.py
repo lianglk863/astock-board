@@ -57,7 +57,7 @@ def main():
 
     try:
         import astock_analyze as az
-        kline_date = az.get_latest_trade_date()
+        kline_date = az.deep_cache_date()
         live_date = az.live_trade_date()
         print(f"深度缓存目标日: {kline_date} | 实时交易日: {live_date}", flush=True)
 

@@ -63,7 +63,7 @@ def fetch_full_kline(symbol):
 def load_full_kline(market_rows, force_refresh=False):
     """加载全市场完整K线，优先读缓存。"""
     symbols = [r["symbol"] for r in market_rows]
-    trade_date = az.get_latest_trade_date()
+    trade_date = az.deep_cache_date()
     path = _full_cache_path(trade_date)
 
     if not force_refresh and os.path.exists(path):
@@ -350,20 +350,24 @@ def pattern_flag(h):
 
 
 # ---------- 形态 8：涨停回踩（涨停后缩量回调再启动）----------
-def pattern_limitup_pullback(h):
-    """涨停回踩：近5~12日出现过涨停(约+9.8%)，随后缩量回调不破涨停起点，今日放量转强。"""
+def pattern_limitup_pullback(h, symbol=None, name=None):
+    """涨停回踩：近5~12日出现过涨停，随后缩量回调不破涨停起点，今日放量转强。
+    涨停阈值按个股板块/ST 规则计算（主板10%、ST5%、创业板/科创20%、北交30%），
+    不能对全市场统一用 9.5%：否则创业板+10%误判涨停、ST 5%涨停被漏掉。
+    """
     if not h or len(h["c"]) < 30:
         return False, ""
     c, o, v = h["c"], h["o"], h["v"]
     n = len(c)
     v20 = sum(v[-20:]) / 20
+    thr = (az.limit_threshold(symbol, name) - 0.3) if symbol else 9.5
     # 找近5~12日的涨停日
     zt = -1
     for i in range(n - 12, n - 4):
         if i < 1:
             continue
         pct = (c[i] / c[i - 1] - 1) * 100
-        if pct >= 9.5:
+        if pct >= thr:
             zt = i
     if zt < 0:
         return False, ""
@@ -382,9 +386,12 @@ def pattern_limitup_pullback(h):
     return True, f"涨停回踩·涨停{n-1-zt}日前·量比{vr:.1f}"
 
 
-# ---------- 形态 9：RPS突破（相对强度创新高）----------
+# ---------- 形态 9：动量新高（近20日绝对涨幅+创60日新高，非横截面RPS排名）----------
 def pattern_rps(h):
-    """RPS突破：个股近20日涨幅显著强于自身历史（近似相对强度），且创近60日新高。"""
+    """动量新高：近20日绝对涨幅 >18% 且创60日新高、近5日延续上行。
+    说明：这是绝对动量条件，不做全市场横截面相对强度排名，故不称「RPS突破」；
+    保留 key 'rps' 仅为兼容历史数据结构。
+    """
     if not h or len(h["c"]) < 70:
         return False, ""
     c, hi = h["c"], h["h"]
@@ -399,7 +406,7 @@ def pattern_rps(h):
     # 强度持续：近5日涨幅也为正
     if not (c[-1] > c[-6]):
         return False, ""
-    return True, f"RPS突破·20日+{r20:.0f}%·创60日新高"
+    return True, f"动量新高·20日+{r20:.0f}%·创60日新高"
 
 
 ALL_PATTERNS = [
@@ -411,7 +418,7 @@ ALL_PATTERNS = [
     ("ma_volume", "均线放量"),
     ("flag", "高窄旗形"),
     ("limitup_pullback", "涨停回踩"),
-    ("rps", "RPS突破"),
+    ("rps", "动量新高"),
 ]
 
 
@@ -498,8 +505,8 @@ def slice_last(h):
     return {k: v[:-1] for k, v in h.items() if isinstance(v, list)}
 
 
-def recognize(symbol, h):
-    """返回 {pattern_key: (bool, desc)}。"""
+def recognize(symbol, h, name=None):
+    """返回 {pattern_key: (bool, desc)}。name 用于 ST 涨停阈值判定。"""
     out = {}
     ok, desc = pattern_n_shape(h, low_pos=False)
     out["n_shape"] = (ok, desc)
@@ -515,7 +522,7 @@ def recognize(symbol, h):
     out["ma_volume"] = (ok, desc)
     ok, desc = pattern_flag(h)
     out["flag"] = (ok, desc)
-    ok, desc = pattern_limitup_pullback(h)
+    ok, desc = pattern_limitup_pullback(h, symbol, name)
     out["limitup_pullback"] = (ok, desc)
     ok, desc = pattern_rps(h)
     out["rps"] = (ok, desc)

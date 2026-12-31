@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-refresh_dashboard.py - 供定时任务每5分钟调用：刷新看板数据并重新发布到云端。
+refresh_dashboard.py - 供定时任务每10分钟调用：刷新看板数据并重新发布到云端。
 
 限流保护策略（关键）：
   1. 实时价格 / 涨停池：每次抓（轻量，约60个批量请求，带限速与退避）。
@@ -28,13 +28,19 @@ STATE = os.path.join(CACHE, ".last_refresh_date")
 
 
 def latest_trade_date():
-    """日K交易日（收盘后才更新），用于 K线/形态深度数据缓存键。"""
+    """深度K线缓存交易日：盘中/盘前锁定上一完整交易日，收盘后切到当天。"""
     sys.path.insert(0, ROOT)
     try:
         import astock_analyze as az
-        return az.get_latest_trade_date()
+        return az.deep_cache_date()
     except Exception:
         return time.strftime("%Y-%m-%d")
+
+
+def deep_cache_ready(date):
+    """两套全市场日K缓存是否齐备（历史K线 + 完整K线）。"""
+    return (os.path.exists(os.path.join(CACHE, f"kline_{date}.json.gz")) and
+            os.path.exists(os.path.join(CACHE, f"kline_full_{date}.json.gz")))
 
 
 def live_trade_date():
@@ -75,7 +81,8 @@ def build_quality_ok():
                            f"kline_live={kl}（快照可能仍是昨收）")
         return True, ""
     except Exception as e:
-        return True, f"校验异常放行: {e}"
+        # 异常时 fail-closed：宁可保留旧版，也不能把口径不明的快照发布上线
+        return False, f"校验异常拦截: {e}"
 
 
 def main():
@@ -83,9 +90,21 @@ def main():
     ap.add_argument("--force", action="store_true", help="强制重抓所有深度数据")
     args = ap.parse_args()
 
-    kline_date = latest_trade_date()     # 日K交易日（收盘后才更新，滞后）
+    kline_date = latest_trade_date()     # 深度缓存锁定交易日
     live_date = live_trade_date()        # 实时交易日（盘中即当天）
-    print(f"日K交易日: {kline_date} | 实时交易日: {live_date}", flush=True)
+    print(f"深度缓存日: {kline_date} | 实时交易日: {live_date} | 缓存就绪: {deep_cache_ready(kline_date)}", flush=True)
+
+    # 盘中禁止冷启动抓全市场两套日K（5500只约8-10分钟，必然超时或断更）
+    if not args.force and not deep_cache_ready(kline_date):
+        try:
+            import astock_analyze as az
+            in_session = az.is_trade_session()
+        except Exception:
+            in_session = False
+        if in_session:
+            print(f"[中止] 盘中深度缓存缺失 ({kline_date})，跳过全市场冷抓，等待 deep-refresh 重建", flush=True)
+            return 1
+        print(f"[提示] 非盘中且深度缓存缺失 ({kline_date})，本次允许重建", flush=True)
 
     # 深度K线：日K交易日变化才重抓（每日一次，收盘后）
     last_kline = ""
@@ -127,7 +146,9 @@ def main():
     detail_cmd = [py, os.path.join(ROOT, "detail_data.py")]
     if force_kline:
         detail_cmd.append("--refresh")
-    run(detail_cmd, "生成个股详情数据")
+    if not run(detail_cmd, "生成个股详情数据"):
+        print("[中止] 个股详情数据生成失败，跳过发布（避免带旧详情上线）", flush=True)
+        return 1
 
     # 2. 看板数据 + 注入模板（build 内部会调用 dashboard_data.py）
     build_cmd = [py, os.path.join(DASH, "build.py")]

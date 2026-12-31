@@ -67,15 +67,22 @@ def _em_pool(kind, date):
 
 def _ths_pool(date):
     """同花顺涨停池，取涨停原因/概念。date: YYYYMMDD。
-    注意: limit 上限约 50，超过会返回非 JSON；涨停股通常 < 60 只，一页足够。"""
-    p = {"page": 1, "limit": 50,
-         "field": "199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004",
-         "filter": "HS,GEM2STAR", "order_field": "330324", "order_type": 0,
-         "date": date}
-    d = _get(THS_URL, THS_H, p)
-    if not d:
-        return []
-    return (d.get("data") or {}).get("info", []) or []
+    单页 limit 上限 50，涨涨停超过 50 只时必须分页，否则后半批涨停原因缺失。"""
+    out = []
+    for page in range(1, 11):   # 最多 10 页（500 只），足够覆盖全市场涨停
+        p = {"page": page, "limit": 50,
+             "field": "199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004",
+             "filter": "HS,GEM2STAR", "order_field": "330324", "order_type": 0,
+             "date": date}
+        d = _get(THS_URL, THS_H, p)
+        if not d:
+            break
+        info = (d.get("data") or {}).get("info", []) or []
+        out.extend(info)
+        if len(info) < 50:
+            break
+        time.sleep(0.3)
+    return out
 
 
 def _cache_path(date_dash):
@@ -128,16 +135,48 @@ def load_pool(date_dash, force=False):
 
 STOP_TOKENS = {"回购", "增持", "拟收购", "股权转让", "的分析", "涨停", "受益", "消息面"}
 
+# 同义词簇：把同一主线的拆词归并为一个规范概念，避免「数据安全/AI安全/网络安全/智能体安全/抗量子密码」
+# 被拆成 5 个零散概念、每个只有 1~2 只涨停而埋没主线。
+CONCEPT_CANON = {
+    "网络安全/数据安全": ["数据安全", "AI安全", "网络安全", "智能体安全", "抗量子密码", "信息安全", "网安", "数据加密", "密码", "防火墙", "攻防", "安全治理"],
+    "人工智能/AI": ["人工智能", "AIGC", "大模型", "AI智能体", "智能体", "AI应用", "AI算力"],
+    "半导体/芯片": ["半导体", "集成电路", "存储芯片", "芯片", "晶圆", "光刻", "先进封装"],
+    "稀土/资源": ["稀土永磁", "稀土", "小金属", "有色金属", "稀缺资源"],
+    "光伏/储能": ["光伏", "储能", "锂电", "固态电池", "锂电池"],
+}
+
+# 按别名长度降序，优先匹配长词
+_CANON_PAIRS = sorted(
+    [(alias, canon) for canon, aliases in CONCEPT_CANON.items() for alias in aliases],
+    key=lambda x: -len(x[0]),
+)
+
+
+def canon_concept(tok):
+    """把同义概念归一到规范主线名；未命中的词原样返回。"""
+    t = str(tok or "").strip()
+    for alias, canon in _CANON_PAIRS:
+        if alias in t:
+            return canon
+    return t
+
 
 def _split_concepts(reason):
     if not reason:
         return []
     parts = re.split(r"[+＋、,，/]", str(reason))
-    out = []
+    out, seen = [], set()
     for p in parts:
         p = p.strip()
-        if not p or p in STOP_TOKENS or len(p) > 12:
+        if not p or p in STOP_TOKENS:
             continue
+        # 超长原因不再直接丢弃：裁掉修饰后缀，仍过长则截断保留核心词
+        if len(p) > 20:
+            p = re.split(r"与|及|等|相关|概念|板块", p)[0].strip()[:20]
+        p = canon_concept(p)
+        if not p or p in STOP_TOKENS or p in seen:
+            continue
+        seen.add(p)
         out.append(p)
     return out
 

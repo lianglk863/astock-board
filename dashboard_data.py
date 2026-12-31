@@ -112,10 +112,11 @@ def build(force=False):
         full_kline, n_live, live_kdate = pe.overlay_live_bar(full_kline, market)
         if n_live:
             print(f"形态识别已叠加当天实时K线 ({live_kdate}, {n_live} 只)", file=sys.stderr)
+        name_map = {r["symbol"]: r["name"] for r in market}
         for sym, h in full_kline.items():
-            pattern_map[sym] = pe.recognize(sym, h)
+            pattern_map[sym] = pe.recognize(sym, h, name=name_map.get(sym))
             hp = pe.slice_last(h)
-            pattern_prev[sym] = pe.recognize(sym, hp) if hp else {}
+            pattern_prev[sym] = pe.recognize(sym, hp, name=name_map.get(sym)) if hp else {}
         print("形态识别完成（含昨日对比）", file=sys.stderr)
 
     # 统一股票基础数据 + 选股器所需字段
@@ -183,6 +184,7 @@ def build(force=False):
     leaderboards["成交额榜"] = {"all": top_by("amount")}
 
     # 成交量榜: 1日/2日/3日累计成交量(万手)
+    # 新浪日K volume 单位为「股」；1手=100股，1万手=1e6股，故除以 1e6（原 /1e4 放大了100倍）
     volume_boards = {}
     for label, days in [("1日", 1), ("2日", 2), ("3日", 3)]:
         arr = []
@@ -190,7 +192,7 @@ def build(force=False):
             vs = az.vol_sum(hist.get(s["symbol"]), days)
             if vs is None:
                 continue
-            arr.append({**s, "vol" : round(vs / 1e4, 1)})  # 万手
+            arr.append({**s, "vol": round(vs / 1e6, 1)})  # 万手
         arr.sort(key=lambda x: x["vol"], reverse=True)
         volume_boards[label] = arr[:TOP_N]
 
@@ -494,21 +496,26 @@ def build(force=False):
         "pattern_results": pattern_results,
         "multi_resonance": multi_resonance,
         "alerts": alerts,
+        "warnings": [],          # 局部失败提示（如共振数据失败），前端显式告警而非静默空数组
         "kline": kline_map,
         # code -> symbol 映射，供详情页按代码反查（涨停/形态/榜单各表字段不一）
         "sym_map": {r["code"]: r["symbol"] for r in market if r.get("code")},
     }
 
-    # 消息 × 盘面共振：财联社电报 × 涨停池/自选股（失败不影响看板其它功能）
+    # 消息 × 盘面共振：财联社电报 × 涨停池/自选股（失败不阻断看板，但显式写 warnings 并在页面提示）
+    empty_resonance = {"summary": {}, "mainline": [], "pending": [], "divergence": [], "risk": []}
     if ne:
         try:
             data["resonance"] = ne.build_resonance(data)
             print("[news] 共振数据已生成: %s" % data["resonance"].get("summary"), file=sys.stderr)
         except Exception as e:
-            print("[news] 共振数据生成失败（已跳过）: %s" % e, file=sys.stderr)
-            data["resonance"] = {"summary": {}, "mainline": [], "pending": [], "divergence": [], "risk": []}
+            msg = f"消息面共振数据生成失败（{type(e).__name__}: {e}）"
+            print("[news] " + msg, file=sys.stderr)
+            data["resonance"] = empty_resonance
+            data["warnings"].append(msg)
     else:
-        data["resonance"] = {"summary": {}, "mainline": [], "pending": [], "divergence": [], "risk": []}
+        data["resonance"] = empty_resonance
+        data["warnings"].append("news_engine 模块不可用，消息面共振栏为空")
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:

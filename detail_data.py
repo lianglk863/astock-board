@@ -10,11 +10,14 @@ fetch 该文件并用 DecompressionStream 解压，之后缓存在内存。
 数据格式（紧凑数组，尽量压缩体积）:
   {
     "dates": [40个交易日期, 共享],
-    "mtime": ["09:35", ..., "15:00", 48个分时时间点, 共享],
+    "mtime": ["09:35", ..., "11:30", "13:05", ..., "15:00", 当天真实5分钟时间点, 共享],
+    "minute_date": "YYYY-MM-DD", 分时数据所属交易日
     "d": {
-      symbol: [o(40), h(40), l(40), c(40), v(40,万股), mp(48,分时价), mv(48,分时量)]
+      symbol: [o(40), h(40), l(40), c(40), v(40,万股), mp(len(mtime),分时价), mv(len(mtime),分时量)]
     }
   }
+  说明：分时按真实 day 字段过滤到 minute_date，禁止混入上一交易日尾盘；
+  缺失时段用 null 占位，前端不得连线填充。日K缺失日期同样用 null，禁止前/后向填充。
 
 用法:
     python3 detail_data.py              # 生成(分时数据有缓存则复用)
@@ -98,8 +101,15 @@ def load_full_kline(market=None, force_refresh=False):
     return pe.load_full_kline(market, force_refresh=force_refresh)
 
 
-def fetch_minute(symbol, retries=3):
-    """抓5分钟线，返回 [收盘价列表, 成交量列表]。"""
+def fetch_minute(symbol, target_date=None, retries=3):
+    """抓5分钟线，只保留 target_date 当天的 bar，返回 [收盘价, 成交量, 时间标签HH:MM]。
+
+    新浪 scale=5 接口固定返回最近 48 根，盘中前半天会同时包含上一交易日尾盘
+    （如 11:30 时返回 12-30 13:05~15:00 + 12-31 09:35~11:30）。必须按 day 字段
+    过滤，否则分时图前半天实际是昨日数据、时间轴还会被前端错标。
+    """
+    if not target_date:
+        target_date = minute_cache_path().rsplit("minute_", 1)[-1][:-5]
     url = f"{SINA_MIN}?symbol={symbol}&scale=5&ma=no&datalen={N_MIN}"
     for i in range(retries):
         try:
@@ -108,9 +118,13 @@ def fetch_minute(symbol, retries=3):
             r.encoding = "gbk"
             rows = json.loads(r.text)
             if rows and len(rows) >= 10:
-                p = [round(float(x["close"]), 2) for x in rows]
-                v = [int(float(x["volume"])) for x in rows]
-                return p, v
+                picked = [x for x in rows if str(x.get("day", ""))[:10] == target_date]
+                if not picked:
+                    return None
+                p = [round(float(x["close"]), 2) for x in picked]
+                v = [int(float(x["volume"])) for x in picked]
+                t = [str(x["day"])[11:16] for x in picked]
+                return p, v, t
         except Exception:
             pass
         if i < retries - 1:
@@ -165,8 +179,10 @@ def load_minute_all(symbols, force=False):
             age = time.time() - os.path.getmtime(cache_path)
             with open(cache_path, encoding="utf-8") as f:
                 cache = json.load(f)
-            if len(cache) > len(symbols) * 0.9:  # 缓存基本完整
-                lens = sorted(len(v[0]) if isinstance(v, (list, tuple)) and v else 0
+            # 新缓存为 [p, v, times] 三元组；旧两元组缓存含跨日脏数据，必须重抓
+            has_times = all(isinstance(v, (list, tuple)) and len(v) == 3 for v in cache.values())
+            if has_times and len(cache) > len(symbols) * 0.9:  # 缓存基本完整
+                lens = sorted(len(v[2]) if isinstance(v, (list, tuple)) and v else 0
                               for v in cache.values())
                 med = lens[len(lens) // 2] if lens else 0
                 behind = med < max(0, need - 1)
@@ -177,15 +193,18 @@ def load_minute_all(symbols, force=False):
                     return cache
                 why = f"分钟线落后(应有{need}根/实有{med}根)" if behind else f"盘中过期(年龄{int(age)}s>={MINUTE_TTL}s)"
                 print(f"分时缓存{why} -> 定时重抓", file=sys.stderr)
+            elif cache:
+                print("分时缓存为旧格式(缺真实时间戳/含跨日数据) -> 强制重抓", file=sys.stderr)
         except Exception:
             pass
 
     trigger = "强制重抓" if force else ("盘中定时重抓" if trading else "首次/补齐抓取")
-    print(f"{trigger}全市场分时 ({len(symbols)} 只, 应有{need}根)...", file=sys.stderr)
+    target_date = minute_cache_path().rsplit("minute_", 1)[-1][:-5]
+    print(f"{trigger}全市场分时 ({len(symbols)} 只, 交易日={target_date}, 应有{need}根)...", file=sys.stderr)
     result = {}
     done = 0
     with ThreadPoolExecutor(max_workers=48) as ex:
-        futs = {ex.submit(fetch_minute, s): s for s in symbols}
+        futs = {ex.submit(fetch_minute, s, target_date): s for s in symbols}
         for fut in as_completed(futs):
             s = futs[fut]
             try:
@@ -231,44 +250,42 @@ def build(force=False, force_minute=False):
             dates = _d
     if dates is None:
         dates = []
-    # 分时时间点（5分钟线48条，从09:35到15:00）
-    mtime = [f"{9 + (i * 5) // 60:02d}:{(i * 5) % 60 + 35:02d}" for i in range(N_MIN)]
-    # 修正时间点：A股 09:30-11:30, 13:00-15:00，5分钟线实际是09:35起48条
-    # 简单用序号标签即可，前端只显示相对位置
-    mtime = [f"{(i*5)//60}" for i in range(N_MIN)]  # 占位，前端用索引
+    # 全局分时时间轴：用当天真实 HH:MM（来自新浪 day 字段）而不是猜测的固定序号。
+    # 下午首根按接口实际返回（13:05 或 13:15），避免时间轴标错。
+    minute_times = sorted({t for val in minute.values()
+                           if isinstance(val, (list, tuple)) and len(val) == 3
+                           for t in val[2]})[:N_MIN]
+    tmap = {t: i for i, t in enumerate(minute_times)}
+    M = len(minute_times)
 
-    # 以共享日期轴对齐每只股票：按日期取值，盘中停牌股缺失当天则用最后一根前值填充，
-    # 保证 K线数组长度恒等于 dates，前端绘制不错位。
-    L = len(dates)
+    # 以共享日期轴对齐每只股票：按日期取值，停牌/次新股缺失日留 null，
+    # 绝不用前值/最早K线填充，否则详情图会出现平直假K线和重复量柱。
     # 分时条对应的真实交易日：交易日盘中/盘后=当天（dates 末根含实时bar），
     # 周末/节假日抓到的其实是最近一个交易日的全天分时，不能标成日历日。
     minute_date = dates[-1] if dates else az.live_trade_date()
-    out = {"dates": dates, "minute_updated": m_updated, "minute_date": minute_date, "d": {}}
+    out = {"dates": dates, "mtime": minute_times, "minute_updated": m_updated,
+           "minute_date": minute_date, "d": {}}
     for sym, h in full.items():
         idx = {d: i for i, d in enumerate(h["d"])}
         o, hi, lo, c, v = [], [], [], [], []
-        last = None
         for d in dates:
             j = idx.get(d)
             if j is None:
-                # 该股此日无数据（停牌/未上市）：复用最近一根前值占位
-                if last is None:
-                    # 完全无历史落在 dates 内，跳过前置空位
-                    continue
-                oo, hh, ll, cc, vv = last
+                o.append(None); hi.append(None); lo.append(None)
+                c.append(None); v.append(None)
             else:
-                oo, hh, ll, cc, vv = h["o"][j], h["h"][j], h["l"][j], h["c"][j], h["v"][j]
-                last = (oo, hh, ll, cc, vv)
-            o.append(round(oo, 2)); hi.append(round(hh, 2)); lo.append(round(ll, 2))
-            c.append(round(cc, 2)); v.append(round(vv / 1e4))  # 万股
-        # 头部补齐（次新股历史不足 dates 全长）：用最早一根前值填充到 L
-        if o and len(o) < L:
-            pad = L - len(o)
-            o = [o[0]] * pad + o; hi = [hi[0]] * pad + hi
-            lo = [lo[0]] * pad + lo; c = [c[0]] * pad + c; v = [v[0]] * pad + v
-        elif not o:
-            continue
-        mp, mv = minute.get(sym, ([], []))
+                o.append(round(h["o"][j], 2)); hi.append(round(h["h"][j], 2))
+                lo.append(round(h["l"][j], 2)); c.append(round(h["c"][j], 2))
+                v.append(round(h["v"][j] / 1e4))  # 万股
+        mp, mv = [None] * M, [None] * M
+        val = minute.get(sym)
+        if isinstance(val, (list, tuple)) and len(val) == 3:
+            p, vv, tt = val
+            for k, t in enumerate(tt):
+                slot = tmap.get(t)
+                if slot is not None and k < len(p) and k < len(vv):
+                    mp[slot] = p[k]
+                    mv[slot] = vv[k]
         out["d"][sym] = [o, hi, lo, c, v, mp, mv]
 
     raw = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
