@@ -1,0 +1,85 @@
+# 盘中每 5 分钟轻量刷新：实时快照 + 涨停池 + 分时 + 财联社电报 → 构建看板 → 部署 GitHub Pages
+# UTC 01:00-07:55 = 北京时间 09:00-15:55（周一至周五）
+name: refresh
+
+on:
+  schedule:
+    - cron: '*/5 1-7 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: refresh
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # 可选：海外 runner 若无法直连国内行情接口，配置这两个 Secrets 走国内代理
+      HTTP_PROXY: ${{ secrets.HTTP_PROXY }}
+      HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install requests
+
+      - name: 数据源连通性预检（失败不阻断，仅输出诊断）
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import requests
+          from datetime import datetime
+          today = datetime.now().strftime('%Y%m%d')
+          targets = {
+            "新浪行情": "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sh600519&scale=240&ma=no&datalen=1",
+            "腾讯行情": "https://qt.gtimg.cn/q=sh600519",
+            "东财涨停池": f"https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fbt%3Aasc&date={today}",
+            "财联社电报": "https://www.cls.cn/api/cache?rn=1&name=telegraph",
+          }
+          for name, url in targets.items():
+            try:
+              r = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+              print(f"[预检] {name}: HTTP {r.status_code}, {len(r.content)} bytes")
+            except Exception as e:
+              print(f"[预检] {name}: 失败 {type(e).__name__}: {e}")
+          PY
+
+      - name: 恢复深度缓存（全市场K线，由盘前任务生成）
+        uses: actions/cache/restore@v4
+        with:
+          path: .astock_cache
+          key: kline-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: kline-${{ runner.os }}-
+
+      - name: 轻量刷新并构建看板
+        env:
+          PUBLISH_MODE: actions
+          CLS_SITE: ${{ secrets.CLS_SITE }}
+          CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
+        run: python refresh_dashboard.py
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传构建产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
