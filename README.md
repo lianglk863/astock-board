@@ -34,7 +34,7 @@
 | `refresh` | 交易日 09:00–15:55 每 10 分钟 | 深度档：分时重抓 + 详情 gzip + 实时 bar 叠加 + 形态识别 + 共振（实测约 4–5 分钟） |
 | `deep-refresh` | 交易日 08:30、15:30 | 全市场完整日K/历史K线/分时重抓（约 10 分钟，结果缓存供盘中复用） |
 
-`snapshot` 与 `refresh` 共享 `concurrency.group: astock-pages`，两档串行发布，杜绝旧深度覆盖新快照；`cancel-in-progress: false` 保证排队等待而非中途掐断。
+`snapshot` 与 `refresh` 共享 `concurrency.group: astock-pages`，两档串行发布，杜绝旧深度覆盖新快照；`cancel-in-progress: false` 保证排队等待而非中途掐断。由于 Actions 每次都是干净 checkout 且不追踪 `data.json`/`detail.json.gz`，深度档会把这两个文件保存为约 6MB 的 `snapbase` 轻量缓存，快照档恢复后只重抓行情/涨停池/共振；两档在部署前均有产物完整性门禁，基线缺失或跨交易日跳过时绝不上传空壳站点。
 
 关键设计：**盘中口径一致性**。所有日 K / 形态功能在盘中用实时快照构造"当天未收盘 bar"叠加到缓存K线上，避免整页停在昨收；发布前有口径门槛校验（含 `total >= 5000` 与交易日口径），跨交易日首轮快照主动让位给深度档。**深度缓存键固定为上一完整交易日**（盘中/盘前不随新浪日K切换而失效），盘中任务不承担全市场冷抓，收盘后由 15:30 `deep-refresh` 单独重建缓存。
 
