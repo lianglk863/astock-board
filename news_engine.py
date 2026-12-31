@@ -192,13 +192,56 @@ def _name_code_map(screen):
     return m
 
 
+def _build_alias_index():
+    """全局别名索引（长度降序）：包含别名与 canonical 主题名各分段。
+
+    最长优先 + 字符区间互斥，避免短别名「AI」把「AI安全」「AI-WorkForce」
+    同时归到「人工智能/AI」，造成 AI 主线重复计入网络安全/数据安全股。
+    """
+    items = set()
+    for t in THEMES:
+        for a in list(t["aliases"]) + t["name"].split("/"):
+            an = _norm(a)
+            if an:
+                items.add((an, t["name"]))
+    return sorted(items, key=lambda x: (-len(x[0]), x[0]))
+
+
+ALIAS_INDEX = _build_alias_index()
+
+
+def _match_themes(text_norm):
+    """对一段文本做全局最长优先、区间互斥的题材匹配，返回 {主题名: [命中别名]}。"""
+    tn = text_norm or ""
+    occupied = []
+    hits = {}
+    for an, tname in ALIAS_INDEX:
+        # 超短英文别名（如 AI）要求词边界：避免命中 "AI-WorkForce" 这类专名，
+        # 仍允许 "AI算力" / "AI 安全" 等中英混排（右侧非 ASCII 字母数字连字符）。
+        word_boundary = len(an) <= 2 and an.isascii() and an.isalpha()
+        start = 0
+        while True:
+            pos = tn.find(an, start)
+            if pos < 0:
+                break
+            end = pos + len(an)
+            if word_boundary:
+                left = tn[pos - 1] if pos > 0 else ""
+                right = tn[end] if end < len(tn) else ""
+                if (left and (left.isascii() and (left.isalnum() or left == "-"))) or \
+                   (right and (right.isascii() and (right.isalnum() or right == "-"))):
+                    start = pos + 1
+                    continue
+            if not any(pos < e and s < end for s, e in occupied):
+                occupied.append((pos, end))
+                hits.setdefault(tname, []).append(an)
+                break
+            start = pos + 1
+    return hits
+
+
 def _theme_aliases_match(text_norm, theme):
-    hit = []
-    for a in theme["aliases"]:
-        an = _norm(a)
-        if an and an in text_norm:
-            hit.append(a)
-    return hit
+    return _match_themes(text_norm).get(theme["name"], [])
 
 
 def _is_digest_news(it):
@@ -373,8 +416,9 @@ def build_resonance(data=None, cls=None):
         for nm, code in name2code.items():
             if len(nm) >= 2 and nm in tn:
                 mentioned_stocks.append({"name": screen_name(code, code2name, nm, name2code), "code": code})
+        hits = _match_themes(tn)
         for t in THEMES:
-            if _theme_aliases_match(tn, t):
+            if t["name"] in hits:
                 theme_news[t["name"]].append({
                     "id": it.get("id"),
                     "time": it.get("time"),
@@ -388,18 +432,21 @@ def build_resonance(data=None, cls=None):
     theme_board = {t["name"]: {"stocks": [], "concepts": [], "industries": []} for t in THEMES}
     for ld in leaders:
         ln = _norm(" ".join([ld.get("name", ""), ld.get("reason", ""), " ".join(ld.get("concepts", []) or []), ld.get("industry", "")]))
+        hits = _match_themes(ln)
         for t in THEMES:
-            if _theme_aliases_match(ln, t):
+            if t["name"] in hits:
                 theme_board[t["name"]]["stocks"].append(ld)
     for cb in concept_board:
         cn = _norm(cb.get("concept", ""))
+        hits = _match_themes(cn)
         for t in THEMES:
-            if _theme_aliases_match(cn, t) or _norm(t["name"]) in cn:
+            if t["name"] in hits:
                 theme_board[t["name"]]["concepts"].append({"concept": cb.get("concept"), "count": cb.get("count", 0), "max_streak": cb.get("max_streak", 0), "leader": cb.get("leader"), "leader_code": cb.get("leader_code")})
     for ib in industry_board:
         inn = _norm(ib.get("industry", ""))
+        hits = _match_themes(inn)
         for t in THEMES:
-            if _theme_aliases_match(inn, t) or _norm(t["name"]) in inn:
+            if t["name"] in hits:
                 theme_board[t["name"]]["industries"].append({"industry": ib.get("industry"), "count": ib.get("count", 0), "max_streak": ib.get("max_streak", 0), "leader": ib.get("leader"), "leader_code": ib.get("leader_code")})
 
     # ---- VIP 研报专栏按题材聚合（机构关注信号） ----
@@ -407,8 +454,9 @@ def build_resonance(data=None, cls=None):
     vip_articles = (cls or {}).get("vip_articles", []) or []
     for a in vip_articles:
         at = _norm(" ".join([a.get("title", ""), a.get("body", ""), a.get("column", "")]))
+        hits = _match_themes(at)
         for t in THEMES:
-            if _theme_aliases_match(at, t):
+            if t["name"] in hits:
                 theme_vip[t["name"]].append(a)
 
     # ---- 归类 ----
@@ -474,6 +522,12 @@ def build_resonance(data=None, cls=None):
             row["score"] = n_vip * 8 + n_news * 6 + n_lu * 3 + max_streak + news_heat / 10000
             research.append(row)
         if n_news >= 2 and n_lu >= 2 and leader:
+            row2 = dict(row)
+            row2["score"] = n_news * 10 + n_lu * 3 + max_streak + news_heat / 10000
+            mainline.append(row2)
+        elif n_news >= 1 and n_lu >= 3 and leader:
+            # 1 条消息 + 强盘面（如「网络安全/数据安全」20 家涨停）此前落入空分类，
+            # 既不在 mainline 也不在 pending/divergence，现纳入主线（消息与盘面同向印证）。
             row2 = dict(row)
             row2["score"] = n_news * 10 + n_lu * 3 + max_streak + news_heat / 10000
             mainline.append(row2)

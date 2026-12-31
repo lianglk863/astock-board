@@ -58,9 +58,26 @@ def board_of(sym):
     return az.board_of(sym)
 
 
+def _dedup_market(rows):
+    """按 symbol 去重保险，防止任何上游/回退快照带入重复代码。"""
+    seen = {}
+    for r in rows or []:
+        sym = r.get("symbol")
+        if not sym:
+            continue
+        old = seen.get(sym)
+        if old is None or (float(r.get("trade", 0) or 0) > 0
+                           and float(old.get("trade", 0) or 0) <= 0):
+            seen[sym] = r
+    out = list(seen.values())
+    if len(out) != len(rows or []):
+        print(f"[去重] 行情快照 {len(rows or [])} 行 -> {len(out)} 只唯一代码", file=sys.stderr)
+    return out
+
+
 def _fetch_market_safe():
     """拉取全市场行情；若实时接口返回异常（如周末/盘前价格清零），回退到最近一次完好快照。"""
-    market = az.fetch_market_list()
+    market = _dedup_market(az.fetch_market_list())
     priced = sum(1 for r in market if float(r.get("trade", 0)) > 0)
     if market and priced >= 1000:
         # 行情完好，刷新快照
@@ -74,7 +91,7 @@ def _fetch_market_safe():
     # 实时数据异常（priced 过少）——回退快照
     if os.path.exists(MARKET_SNAPSHOT):
         try:
-            snap = json.load(open(MARKET_SNAPSHOT, encoding="utf-8"))
+            snap = _dedup_market(json.load(open(MARKET_SNAPSHOT, encoding="utf-8")))
             snap_priced = sum(1 for r in snap if float(r.get("trade", 0)) > 0)
             if snap_priced >= 1000:
                 print(f"实时行情异常(仅{priced}只有效)，回退到快照({snap_priced}只)", file=sys.stderr)

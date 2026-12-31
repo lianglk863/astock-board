@@ -446,17 +446,25 @@ def overlay_live_bar(klines, market_rows, live_date=None, force=False):
         trading = az.is_trade_session()
     except Exception:
         trading = False
-    # 交易时段（含午休）直接叠加；盘后/周末若快照交易日仍比缓存末根新，也叠加，
-    # 避免定时任务在非连续竞价时段把当日数据回退成昨日。force 用于实测。
+    # 保护窗口（含午休与 15:00-15:35 盘后缓冲）直接叠加；
+    # 盘后/窗口外仅当快照交易日确实比缓存末根更新时才叠加，避免用旧快照污染收盘历史。
+    # 注意：不能用 ts[:10] > live_date 自比——live_date 本身就取自同一份快照 ticktime，
+    # 该条件几乎永远不成立，会导致 15:00 后发布回退成昨日口径。
     if not force and not trading:
-        newer_snapshot = False
+        snap_date = ""
         for r in market_rows[:50]:
             ts = r.get("ticktime", "")
-            if ts and len(ts) >= 10 and ts[:10] > live_date:
-                newer_snapshot = True
+            if ts and len(ts) >= 10 and ts[:10] != "1970-01-01":
+                snap_date = ts[:10]
                 break
-        if not newer_snapshot:
+        cache_last = ""
+        for h in klines.values():
+            if h.get("d"):
+                cache_last = h["d"][-1]
+                break
+        if not snap_date or (cache_last and snap_date <= cache_last):
             return klines, 0, None
+        live_date = snap_date
 
     # 实时快照键值：字段 -> 值（只取存在的 OHLCV）
     by_sym = {}

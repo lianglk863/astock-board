@@ -71,6 +71,16 @@ jobs:
           key: kline-${{ runner.os }}-${{ github.run_id }}
           restore-keys: kline-${{ runner.os }}-
 
+      # 精确 key 含 run_id 永远不会命中，cache-hit 也不能反映 restore-keys 的结果；
+      # 用实际恢复到的日K缓存文件数判断是否真正冷启动。
+      - name: 检测深度缓存是否已恢复
+        id: cache-check
+        shell: bash
+        run: |
+          n=$(find .astock_cache -maxdepth 1 -name 'kline_*.json.gz' 2>/dev/null | wc -l)
+          echo "恢复到的日K缓存文件数: $n"
+          if [ "$n" -ge 1 ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: 轻量刷新并构建看板
         env:
           PUBLISH_MODE: actions
@@ -78,9 +88,10 @@ jobs:
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
         run: python refresh_dashboard.py
 
-      # 仅在缓存未命中时补存一次，防止后续每轮都重复冷抓
-      - name: 补存深度缓存（仅缓存未命中时）
-        if: success() && steps.cache-restore.outputs.cache-hit != 'true'
+      # 仅真正冷启动（restore-keys 也没恢复到任何日K缓存）时补存一次，
+      # 避免每轮用新 run_id 重复写入 113MB 全量缓存造成配额压力
+      - name: 补存深度缓存（仅冷启动时）
+        if: success() && steps.cache-check.outputs.present == 'false'
         uses: actions/cache/save@v4
         with:
           path: .astock_cache

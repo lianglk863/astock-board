@@ -98,11 +98,18 @@ def get_with_retry(url, retries=5, encoding="gbk"):
 
 
 def fetch_market_list():
-    """拉取全市场当前行情快照。"""
+    """拉取全市场当前行情快照（稳定排序 + 按代码去重）。
+
+    新浪分页接口若按 changepercent 排序，翻页期间个股排名实时变动，
+    会导致同一代码重复出现在多页、同时漏掉其它股票（实测 5586 行仅 5290 唯一），
+    污染 total/涨跌家数/涨幅榜/成交量榜/新高榜，并使部分个股无法叠加当日实时K线。
+    改按 symbol 升序分页后顺序稳定（实测 56 页 5586 行全部唯一），
+    再叠加 symbol 去重与总量校验兜底。
+    """
     all_rows = []
     page = 1
     while True:
-        url = (f"{BASE}?page={page}&num=100&sort=changepercent&asc=0&node=hs_a")
+        url = (f"{BASE}?page={page}&num=100&sort=symbol&asc=1&node=hs_a")
         text = get_with_retry(url)
         if not text:
             break
@@ -117,9 +124,22 @@ def fetch_market_list():
                 row["name"] = clean_name(row["name"])
         all_rows.extend(rows)
         page += 1
-        if page > 60:
+        if page > 80:
             break
-    return all_rows
+
+    dedup = {}
+    for r in all_rows:
+        sym = r.get("symbol")
+        if not sym:
+            continue
+        old = dedup.get(sym)
+        if old is None or (float(r.get("trade", 0) or 0) > 0
+                           and float(old.get("trade", 0) or 0) <= 0):
+            dedup[sym] = r
+    out = list(dedup.values())
+    if len(out) < 5000:
+        print(f"[警告] 全市场快照唯一代码偏少: {len(out)} (原始 {len(all_rows)} 行)", file=sys.stderr)
+    return out
 
 
 def cache_path(trade_date):
@@ -226,17 +246,20 @@ def is_trading_now():
 
 
 def is_trade_session():
-    """是否处于交易日盘中（含午休）：周一至周五 09:00-15:00。
+    """是否处于看板口径保护窗口：周一至周五 09:00-15:35（含午休与盘后缓冲）。
 
-    用于判断"是否该用实时快照叠加当天K线"：午休 11:30-13:00 快照价停在上午收盘，
-    但仍是当天数据，应继续叠加，否则每5分钟刷新会把当日回退成昨日收盘。
-    与 is_trading_now() 的区别：后者只认连续竞价，用于分时重抓（午休无需重抓）。
+    用途：
+      - 判断是否用实时快照叠加当天K线（午休 11:30-13:00 快照停在上午收盘，
+        仍是当天数据，应继续叠加，否则盘中刷新会把当日回退成昨日收盘）；
+      - 发布前口径校验与深度缓存缺失保护（15:00-15:35 为日K口径切换与
+        15:30 deep-refresh 重建缓存的窗口，期间禁止发布昨日口径或冷抓全市场）。
+    与 is_trading_now() 的区别：后者只认连续竞价，用于分时重抓（午休/盘后无需重抓）。
     """
     now = datetime.now()
     if now.weekday() > 4:
         return False
     hm = now.hour * 60 + now.minute
-    return 9 * 60 <= hm <= 15 * 60
+    return 9 * 60 <= hm <= 15 * 60 + 35
 
 
 def load_history(market_rows, force_refresh=False):
