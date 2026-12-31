@@ -38,12 +38,25 @@ EM_BASE = "https://push2ex.eastmoney.com/getTopic{}Pool"
 THS_URL = "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"
 
 
+def _as_dict(v):
+    return v if isinstance(v, dict) else {}
+
+
+def _as_list(v):
+    return v if isinstance(v, list) else []
+
+
+def _dict_rows(v):
+    """只保留 dict 行，避免上游返回字符串/数字时后续 .get 抛 AttributeError。"""
+    return [x for x in _as_list(v) if isinstance(x, dict)]
+
+
 def _get(url, headers, params=None, retries=3):
     for i in range(retries):
         try:
             r = requests.get(url, headers=headers, params=params, timeout=15)
             d = r.json()
-            if d and d.get("data") or (d and d.get("status_code") == 0):
+            if isinstance(d, dict) and (d.get("data") or d.get("status_code") == 0):
                 return d
         except Exception:
             pass
@@ -59,10 +72,9 @@ def _em_pool(kind, date):
     p = {"ut": EM_UT, "dpt": "wz.ztzt", "Pageindex": 0, "pagesize": 200,
          "sort": sort, "date": date}
     d = _get(EM_BASE.format(kind), EM_H, p)
-    if not d:
+    if not isinstance(d, dict):
         return []
-    data = d.get("data") or {}
-    return data.get("pool", []) or []
+    return _dict_rows(_as_dict(d.get("data")).get("pool"))
 
 
 def _ths_pool(date):
@@ -75,9 +87,9 @@ def _ths_pool(date):
              "filter": "HS,GEM2STAR", "order_field": "330324", "order_type": 0,
              "date": date}
         d = _get(THS_URL, THS_H, p)
-        if not d:
+        if not isinstance(d, dict):
             break
-        info = (d.get("data") or {}).get("info", []) or []
+        info = _dict_rows(_as_dict(d.get("data")).get("info"))
         out.extend(info)
         if len(info) < 50:
             break
@@ -96,7 +108,9 @@ def load_pool(date_dash, force=False):
     if os.path.exists(cp) and not force:
         try:
             with open(cp, encoding="utf-8") as f:
-                return json.load(f)
+                cached = json.load(f)
+            if isinstance(cached, dict):
+                return cached
         except Exception:
             pass
 
@@ -115,7 +129,7 @@ def load_pool(date_dash, force=False):
         time.sleep(1.5); zt = _em_pool("ZT", dcomp)
     if not ths:
         time.sleep(1.5); ths = _ths_pool(dcomp)
-    ths_map = {str(x.get("code", "")): x for x in ths}
+    ths_map = {str(x.get("code")): x for x in ths if x.get("code") is not None}
 
     result = {
         "date": date_dash,
@@ -231,18 +245,19 @@ def full_industry(name):
 
 def analyze(pool):
     """对聚合池做分析，返回看板所需结构。"""
-    zt = pool.get("zt", [])
-    zb = pool.get("zb", [])
-    dt = pool.get("dt", [])
-    ths_map = pool.get("ths", {})
+    pool = _as_dict(pool)
+    zt = _dict_rows(pool.get("zt"))
+    zb = _dict_rows(pool.get("zb"))
+    dt = _dict_rows(pool.get("dt"))
+    ths_map = _as_dict(pool.get("ths"))
 
     # 1) 涨停明细：合并东财(行业/连板/封板) + 同花顺(涨停原因/概念)
     details = []
     for x in zt:
         code = str(x.get("c", ""))
-        ths = ths_map.get(code, {})
+        ths = _as_dict(ths_map.get(code))
         reason = ths.get("reason_type", "") or ""
-        zttj = x.get("zttj") or {}
+        zttj = _as_dict(x.get("zttj"))
         streak = x.get("lbc", 1) or 1
         fbt = x.get("fbt", 0)
         fund = x.get("fund", 0) or 0

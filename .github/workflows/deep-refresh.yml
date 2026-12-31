@@ -8,7 +8,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deep-refresh
+  # 与 refresh / snapshot 共享并发组：15:30 盘后深度重抓与盘中刷新不会同时
+  # restore/save 同一 kline-${{ runner.os }}- 缓存前缀，消除互相覆盖竞态
+  group: astock-pages
   cancel-in-progress: false
 
 # actions: write 为 actions/cache/save 必需权限；缺失会导致缓存无法保存，盘中任务冷启动超时

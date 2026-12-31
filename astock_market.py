@@ -107,12 +107,17 @@ def fetch_page(page, field, asc, use_cache=True):
     except Exception as e:
         print(f"警告: 解析第 {page} 页失败: {e}", file=sys.stderr)
         return []
+    if not isinstance(rows, list):
+        print(f"警告: 第 {page} 页响应非列表(type={type(rows).__name__})，已跳过", file=sys.stderr)
+        return []
+    rows = [r for r in rows if isinstance(r, dict) and r.get("symbol") and r.get("code")]
     _page_cache[key] = (time.monotonic(), rows)
     return rows
 
 
 def to_stock(r):
     """把新浪行转成统一结构。"""
+    r = r if isinstance(r, dict) else {}
     def num(k, default=0.0):
         try:
             return float(r.get(k, default))

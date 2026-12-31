@@ -16,13 +16,14 @@ const SHELL = [
   q('./echarts.min.js'),
   q('./icon-192.png'),
   q('./icon-512.png'),
-  q('./manifest.json')
+  q('./manifest.json'),
+  q('./version.json')
 ];
 
 self.addEventListener('install', e => {
   /* 预缓存：请求带 sharecode（否则 403），缓存 key 用不带参的规范路径，
      与 fetch handler 的 caches.match('./index.html') 等保持一致。逐个容错。 */
-  const SHELL_KEYS = ['./', './index.html', './dashboard.html', './echarts.min.js', './icon-192.png', './icon-512.png', './manifest.json'];
+  const SHELL_KEYS = ['./', './index.html', './dashboard.html', './echarts.min.js', './icon-192.png', './icon-512.png', './manifest.json', './version.json'];
   e.waitUntil(
     caches.open(CACHE).then(c => Promise.all(
       SHELL.map((u, i) =>
@@ -56,21 +57,35 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // 文档：网络优先（cache:reload 绕过HTTP缓存），离线回退
+  // 文档：网络优先（cache:reload 绕过HTTP缓存），仅 OK 响应可覆盖本地缓存，离线回退
   if (isDoc(req, url)) {
     e.respondWith(
       fetch(req, {cache:'reload'}).then(resp => {
-        const copy = resp.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy));
+        if (resp && resp.ok) {
+          const copy = resp.clone();
+          caches.open(CACHE).then(c => c.put('./index.html', copy));
+        }
         return resp;
-      }).catch(() => caches.match('./index.html').then(r => r || caches.match('./dashboard.html')))
+      }).catch(() => caches.match('./index.html').then(r => (r && r.ok) ? r : caches.match('./dashboard.html')))
     );
     return;
   }
 
-  // version.json：始终网络优先、绝不缓存，确保旧缓存自检拿到云端真实版本
+  // version.json：网络优先，成功则更新缓存；离线回退上次版本，避免 .catch 永远取空
   if (isVersion(url)) {
-    e.respondWith(fetch(req, {cache:'reload'}).catch(() => caches.match('./version.json')));
+    e.respondWith(
+      fetch(req, {cache:'reload'}).then(resp => {
+        if (resp && resp.ok) {
+          const copy = resp.clone();
+          caches.open(CACHE).then(c => c.put('./version.json', copy));
+        }
+        return resp;
+      }).catch(() => caches.match('./version.json').then(
+        r => r || new Response(JSON.stringify({offline: true}), {
+          status: 503, headers: {'Content-Type': 'application/json; charset=utf-8'}
+        })
+      ))
+    );
     return;
   }
 
