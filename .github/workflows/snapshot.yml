@@ -49,14 +49,13 @@ jobs:
       - name: 配置 Pages
         uses: actions/configure-pages@v5
 
+      # Pages 站点只接受默认产物名 github-pages；两档共享 concurrency.group 串行执行，
+      # 各自 run 内仅上传一次，不会同名冲突
       - name: 上传快照构建产物
         uses: actions/upload-pages-artifact@v3
         with:
-          name: pages-snapshot
           path: dashboard
 
       - name: 部署快照到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: pages-snapshot

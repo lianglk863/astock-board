@@ -103,11 +103,8 @@ jobs:
       - name: 上传构建产物
         uses: actions/upload-pages-artifact@v3
         with:
-          name: pages-full
           path: dashboard
 
       - name: 部署到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: pages-full
