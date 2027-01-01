@@ -1324,9 +1324,18 @@ async function loadDetail(){
   try{
     // 静态托管平台需带 sharecode 才能访问附属资源，从当前 URL 提取并附加
     const sc=new URLSearchParams(location.search).get('sharecode');
-    const url='detail.json.gz'+(sc?('?sharecode='+encodeURIComponent(sc)):'');
-    // 盘中分时定时重抓，禁用 HTTP 缓存确保拿到最新 detail.json.gz
-    const resp=await fetch(url, {cache:'no-store'});
+    const qs=sc?('?sharecode='+encodeURIComponent(sc)):'';
+    // 主路径：明文 JSON（Pages/Fastly 自动 gzip 传输、浏览器原生解压），
+    // 不依赖 DecompressionStream，兼容不支持该 API 的旧版手机浏览器 / WebView
+    try{
+      const resp=await fetch('detail.json'+qs, {cache:'no-store'});
+      if(resp.ok){
+        const obj=await resp.json();
+        if(obj && obj.d && typeof obj.d==='object'){ DETAIL=obj; return DETAIL; }
+      }
+    }catch(pe){ console.warn('detail.json 读取失败，回退旧版 gz',pe); }
+    // 回退路径：旧版 gzip 文件，仅在浏览器支持 DecompressionStream 时可解析
+    const resp=await fetch('detail.json.gz'+qs, {cache:'no-store'});
     if(!resp.ok)throw new Error('HTTP '+resp.status);
     const buf=await resp.arrayBuffer();
     const bytes=new Uint8Array(buf);
@@ -1341,11 +1350,10 @@ async function loadDetail(){
         const ds=new DecompressionStream('gzip');
         text=await new Response(new Blob([buf]).stream().pipeThrough(ds)).text();
       }catch(de){
-        // gzip 头不匹配（可能已是明文但非{开头），再试 rawText
-        text=rawText;
+        throw de;  // gzip 解压失败不静默当乱码 JSON 解析
       }
     }else{
-      text=rawText;
+      throw new Error('浏览器不支持 gzip 解压且 detail.json 不可用');
     }
     DETAIL=JSON.parse(text);
     return DETAIL;
@@ -1378,7 +1386,11 @@ function openDetail(code){
   document.getElementById('detailTitle').innerHTML=`${name}<small>${code} · ${info.board||''}</small>`;
   document.getElementById('detailBody').innerHTML='<div class="detail-loading">正在加载个股详情数据…</div>';
   loadDetail().then(d=>{
-    if(!d||!sym||!d.d[sym]){
+    if(!d){
+      document.getElementById('detailBody').innerHTML='<div class="detail-loading">详情数据加载失败，请刷新页面重试</div>';
+      return;
+    }
+    if(!sym||!d.d||!d.d[sym]){
       document.getElementById('detailBody').innerHTML='<div class="detail-loading">暂无该股详情数据</div>';
       return;
     }

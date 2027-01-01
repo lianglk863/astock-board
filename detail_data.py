@@ -4,8 +4,9 @@
 detail_data.py - 生成全市场个股详情数据（K线 + 成交量 + 分时），供看板点击股票时查看。
 
 由于看板发布为静态站点，手机端无法实时请求行情接口，因此把全市场详情
-预抓取并 gzip 压缩为单个文件 dashboard/detail.json.gz。前端首次点击股票时
-fetch 该文件并用 DecompressionStream 解压，之后缓存在内存。
+预抓取为单个明文文件 dashboard/detail.json。GitHub Pages(Fastly) 会对 .json
+自动 gzip 传输并由浏览器原生解压，前端直接 resp.json() 解析、缓存在内存；
+不依赖 DecompressionStream，兼容旧版手机浏览器 / WebView。
 
 数据格式（紧凑数组，尽量压缩体积）:
   {
@@ -24,7 +25,6 @@ fetch 该文件并用 DecompressionStream 解压，之后缓存在内存。
     python3 detail_data.py --refresh    # 强制重抓分时
 """
 
-import gzip
 import json
 import os
 import sys
@@ -55,7 +55,7 @@ def _session():
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(BASE, ".astock_cache")
-OUT = os.path.join(BASE, "dashboard", "detail.json.gz")
+OUT = os.path.join(BASE, "dashboard", "detail.json")
 
 
 def minute_cache_path():
@@ -289,11 +289,10 @@ def build(force=False, force_minute=False):
         out["d"][sym] = [o, hi, lo, c, v, mp, mv]
 
     raw = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    gz = gzip.compress(raw, compresslevel=9)
     with open(OUT, "wb") as f:
-        f.write(gz)
+        f.write(raw)
     print(f"详情数据已生成: {OUT}", file=sys.stderr)
-    print(f"  原始 {len(raw)/1024/1024:.2f}MB → gzip {len(gz)/1024/1024:.2f}MB", file=sys.stderr)
+    print(f"  原始 {len(raw)/1024/1024:.2f}MB（Pages 自动 gzip 传输，前端无需解压）", file=sys.stderr)
     print(f"  覆盖 {len(out['d'])} 只, 分时覆盖 {len(minute)} 只", file=sys.stderr)
     return out
 

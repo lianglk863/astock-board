@@ -88,7 +88,7 @@ jobs:
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
         run: python refresh_dashboard.py
 
-      # 保存快照基线：快照档在全新 runner 上恢复 data.json + detail.json.gz，
+      # 保存快照基线：快照档在全新 runner 上恢复 data.json + detail.json，
       # 只重抓行情/涨停池/共振，避免每轮都做 3 分钟深度计算
       - name: 保存快照基线供5分钟档复用
         if: success()
@@ -96,7 +96,7 @@ jobs:
         with:
           path: |
             dashboard/data.json
-            dashboard/detail.json.gz
+            dashboard/detail.json
           key: snapbase-${{ runner.os }}-${{ github.run_id }}
 
       # 仅真正冷启动（restore-keys 也没恢复到任何日K缓存）时补存一次，
@@ -111,7 +111,7 @@ jobs:
       - name: 产物完整性门禁
         shell: bash
         run: |
-          for f in dashboard/index.html dashboard/data.json dashboard/detail.json.gz; do
+          for f in dashboard/index.html dashboard/data.json dashboard/detail.json; do
             test -s "$f" || { echo "[拦截] 缺少产物 $f，禁止部署空壳站点"; exit 1; }
           done
 

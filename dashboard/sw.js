@@ -2,9 +2,9 @@
    策略：
    - 页面导航(dashboard.html/index.html)：网络优先，拿不到用缓存（离线可开）
    - 静态资源(echarts/图标/manifest)：缓存优先
-   - detail.json.gz(带sharecode)：网络优先，成功则更新缓存，失败用缓存
+   - detail.json / detail.json.gz(带sharecode)：网络优先，成功则更新缓存，失败用缓存
 */
-const CACHE = 'astock-board-v22';
+const CACHE = 'astock-board-v23';
 /* 平台要求子资源带 sharecode，否则 403。注册 URL 携带 sharecode，
    SW 从自身 location.search 读取后给所有预缓存资源补参。 */
 const SC = (self.location.search.match(/sharecode=([^&]+)/) || [])[1] || '';
@@ -44,7 +44,7 @@ self.addEventListener('activate', e => {
   );
 });
 
-function isDetail(url) { return url.pathname.endsWith('detail.json.gz'); }
+function isDetail(url) { return url.pathname.endsWith('detail.json') || url.pathname.endsWith('detail.json.gz'); }
 function isVersion(url) { return url.pathname.endsWith('version.json'); }
 function isData(url) { return url.pathname.endsWith('data.json'); }
 function isDoc(req, url) {
@@ -96,16 +96,17 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // detail 数据：网络优先，成功更新缓存
+  // detail 数据：网络优先，成功更新缓存；缓存 key 不带 sharecode 且与请求文件名一致
   if (isDetail(url)) {
+    const key = url.pathname.endsWith('detail.json.gz') ? './detail.json.gz' : './detail.json';
     e.respondWith(
-      fetch(req).then(resp => {
+      fetch(req, {cache:'reload'}).then(resp => {
         if (resp && resp.ok) {
           const copy = resp.clone();
-          caches.open(CACHE).then(c => c.put('./detail.json.gz', copy));
+          caches.open(CACHE).then(c => c.put(key, copy));
         }
         return resp;
-      }).catch(() => caches.match('./detail.json.gz'))
+      }).catch(() => caches.match(key, {ignoreSearch:true}))
     );
     return;
   }
