@@ -25,6 +25,7 @@ detail_data.py - 生成全市场个股详情数据（K线 + 成交量 + 分时�
     python3 detail_data.py --refresh    # 强制重抓分时
 """
 
+import glob
 import json
 import os
 import sys
@@ -58,14 +59,66 @@ CACHE_DIR = os.path.join(BASE, ".astock_cache")
 OUT = os.path.join(BASE, "dashboard", "detail.json")
 
 
+_VALID_MINUTE = {}
+
+
+def _valid_minute_cache(path):
+    """判断分时缓存文件是否有效（非空、足量个股、含真实分钟时间点）。"""
+    try:
+        if not path or not os.path.exists(path) or os.path.getsize(path) < 100000:
+            return False
+        st = os.stat(path)
+        sig = (st.st_mtime_ns, st.st_size)
+        if _VALID_MINUTE.get(path) == sig:
+            return True
+        with open(path, encoding="utf-8") as f:
+            cache = json.load(f)
+        ok = (isinstance(cache, dict) and len(cache) >= 1000 and any(
+            isinstance(v, (list, tuple)) and len(v) == 3 and isinstance(v[2], list) and len(v[2]) > 0
+            for v in list(cache.values())[:50]
+        ))
+        if ok:
+            _VALID_MINUTE[path] = sig
+        return ok
+    except Exception:
+        return False
+
+
+def latest_minute_cache():
+    """返回最近一个有效交易日分时缓存 (YYYY-MM-DD, path)，无有效缓存时返回 (None, None)。"""
+    valid = []
+    for p in glob.glob(os.path.join(CACHE_DIR, "minute_????-??-??.json")):
+        day = os.path.basename(p)[7:17]
+        if _valid_minute_cache(p):
+            valid.append((day, p))
+    if not valid:
+        return None, None
+    valid.sort(reverse=True)
+    return valid[0]
+
+
 def minute_cache_path():
     """分时缓存按"实时交易日"命名：日K要收盘才有当天数据，但5分钟分时盘中就有当天数据，
-    因此用实时行情 ticktime 的日期做缓存键，盘中每个交易日抓一次当天分时，跨天自动失效。"""
+    因此用实时行情 ticktime 的日期做缓存键，盘中每个交易日抓一次当天分时，跨天自动失效。
+    休市日/节假日 ticktime 可能仍是当天却没有分时数据，此时回退最近有效交易日缓存，
+    避免全市场重抓 0 条导致详情页分时图空白。"""
     try:
         trade_date = az.live_trade_date()
     except Exception:
         trade_date = time.strftime("%Y-%m-%d")
-    return os.path.join(CACHE_DIR, f"minute_{trade_date}.json")
+    path = os.path.join(CACHE_DIR, f"minute_{trade_date}.json")
+    if _valid_minute_cache(path):
+        return path
+    try:
+        trading = az.is_trading_now()
+    except Exception:
+        trading = False
+    if not trading:
+        day, fallback = latest_minute_cache()
+        if fallback:
+            print(f"非盘中且当日无分时缓存({trade_date})，回退 {day} 分时缓存", file=sys.stderr)
+            return fallback
+    return path
 
 SINA_MIN = "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData"
 H = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
@@ -185,7 +238,9 @@ def load_minute_all(symbols, force=False):
                 lens = sorted(len(v[2]) if isinstance(v, (list, tuple)) and v else 0
                               for v in cache.values())
                 med = lens[len(lens) // 2] if lens else 0
-                behind = med < max(0, need - 1)
+                # 非盘中市场已收盘/休市，分时已定型，无需追平"应有根数"（法定节假日
+                # expected_min_bars 仍按工作日算 48，会误触发无效重抓）
+                behind = trading and med < max(0, need - 1)
                 fresh = (not trading) or age < MINUTE_TTL
                 if not behind and fresh:
                     reason = f"非盘中复用(应有{need}根/实有{med}根)" if not trading else f"盘中新鲜(年龄{int(age)}s, {med}根)"
@@ -216,6 +271,13 @@ def load_minute_all(symbols, force=False):
             done += 1
             if done % 1000 == 0:
                 print(f"  分时进度 {done}/{len(symbols)}", file=sys.stderr)
+    if not result:
+        # 休市日/源站无当日分时：绝不把空结果写成缓存，回退最近有效交易日缓存
+        day, fallback = latest_minute_cache()
+        if fallback:
+            print(f"分时抓取 0/{len(symbols)}，回退 {day} 分时缓存", file=sys.stderr)
+            with open(fallback, encoding="utf-8") as f:
+                return json.load(f)
     with open(cache_path, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, separators=(",", ":"))
     print(f"分时抓取完成: {len(result)}/{len(symbols)}", file=sys.stderr)
@@ -263,6 +325,9 @@ def build(force=False, force_minute=False):
     # 分时条对应的真实交易日：交易日盘中/盘后=当天（dates 末根含实时bar），
     # 周末/节假日抓到的其实是最近一个交易日的全天分时，不能标成日历日。
     minute_date = dates[-1] if dates else az.live_trade_date()
+    mcp = minute_cache_path()
+    if minute and _valid_minute_cache(mcp):
+        minute_date = os.path.basename(mcp)[7:17]
     out = {"dates": dates, "mtime": minute_times, "minute_updated": m_updated,
            "minute_date": minute_date, "d": {}}
     for sym, h in full.items():
