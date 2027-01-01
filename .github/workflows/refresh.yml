@@ -86,6 +86,9 @@ jobs:
           PUBLISH_MODE: actions
           CLS_SITE: ${{ secrets.CLS_SITE }}
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
+          # 可选盘后 zzshare 增强：仅读取 deep-refresh 缓存，不安装新依赖；默认关闭
+          ZZSHARE_ENABLE: ${{ secrets.ZZSHARE_ENABLE }}
+          ZZSHARE_ALLOW_PUBLISH: ${{ secrets.ZZSHARE_ALLOW_PUBLISH }}
         run: python refresh_dashboard.py
 
       # 保存快照基线：快照档在全新 runner 上恢复 data.json + detail.json，

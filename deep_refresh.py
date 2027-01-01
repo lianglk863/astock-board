@@ -86,6 +86,16 @@ def main():
         if ok1 and ok2:
             with open(STATE, "w", encoding="utf-8") as f:
                 f.write(kline_date)
+            # 可选盘后 zzshare 增强（默认关闭，仅 15:20 后；失败只写警告不阻断深度重抓）
+            try:
+                import zzshare_adapter as za
+                if za.enabled() and za.postclose_ok():
+                    ws = []
+                    za.collect(kline_date, warnings=ws)
+                    for w in ws:
+                        print(f"[警告] {w}", flush=True)
+            except Exception as e:
+                print(f"[警告] zzshare 盘后增强异常（不阻断）: {type(e).__name__}: {e}", flush=True)
             print(f"\n===== 深度重抓完成 {time.strftime('%Y-%m-%d %H:%M:%S')} =====", flush=True)
             return 0
         print("[警告] 部分深度重抓失败，下次盘前将重试", flush=True)

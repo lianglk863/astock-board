@@ -65,6 +65,15 @@ python refresh_dashboard.py --snapshot  # 60秒档轻量快照
 python refresh_dashboard.py             # 深度档完整刷新
 ```
 
+## 可选盘后增强（zzshare，默认关闭）
+
+`zzshare_adapter.py` 是可选增强层，**默认完全关闭**：新浪/东财/财联社主链路不变，5 分钟快照档（`snapshot.yml`）不导入、不安装、不调用任何 zzshare 代码。
+
+- 仅当北京时间 15:20 后的 `deep-refresh` 任务启用时，采集三类盘后字段并写入 `.astock_cache/zzshare_enhance_<交易日>.json`：涨停原因长文本（补齐东财 `reason='—'`）、估值与财务（`finance_valuation` / `finance_latest`）、龙虎榜（`lhb_list`）。
+- 盘中 10 分钟深度档仅在同时开启 `ZZSHARE_ALLOW_PUBLISH` 时读取该缓存并入 `data.json`；采集或合并失败一律写入 `data.warnings`，不阻断发布。
+- Secrets：`ZZSHARE_ENABLE`（总开关）、`ZZSHARE_TOKEN`（可选，提高频率上限）、`ZZSHARE_ALLOW_PUBLISH`（允许并入公开产物）。Token 不落盘、不进日志。
+- **合规边界**：zzshare 的 MIT 协议仅覆盖 SDK 代码，不覆盖其加工数据。运营方《用户协议》第四条禁止「批量抓取、转售、对外提供数据」。公开 Pages 站点在未取得数据再分发授权前，不得开启 `ZZSHARE_ALLOW_PUBLISH`；仅可本地私有使用或在获得书面授权后启用。
+
 ## 数据源与致谢
 
 - 行情/K线/分时：[新浪财经](https://finance.sina.com.cn)、[腾讯行情](https://gu.qq.com)（免费公开接口）

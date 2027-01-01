@@ -592,6 +592,17 @@ def build(force=False):
         data["resonance"] = empty_resonance
         data["warnings"].append("news_engine 模块不可用，消息面共振栏为空")
 
+    # 可选盘后 zzshare 增强（默认关闭；仅深度档读取盘后缓存，失败写 warnings 不阻断发布）
+    if (os.environ.get("ZZSHARE_ENABLE", "").strip().lower() in ("1", "true", "yes", "on")
+            and os.environ.get("ZZSHARE_ALLOW_PUBLISH", "").strip().lower() in ("1", "true", "yes", "on")):
+        try:
+            import zzshare_adapter as za
+            za.merge(data)
+        except Exception as e:
+            msg = f"zzshare 盘后增强合并失败（{type(e).__name__}: {e}）"
+            print("[zzshare] " + msg, file=sys.stderr)
+            data["warnings"].append(msg)
+
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

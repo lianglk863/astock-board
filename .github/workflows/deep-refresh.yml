@@ -38,6 +38,18 @@ jobs:
       - name: 安装依赖
         run: pip install requests
 
+      # 可选盘后增强：默认关闭，仅在配置 ZZSHARE_ENABLE 且取得数据再分发授权时安装
+      - name: 可选安装 zzshare（仅启用盘后增强时）
+        env:
+          ZZSHARE_ENABLE: ${{ secrets.ZZSHARE_ENABLE }}
+        run: |
+          v="${ZZSHARE_ENABLE,,}"
+          if [ "$v" = "1" ] || [ "$v" = "true" ] || [ "$v" = "yes" ]; then
+            pip install zzshare
+          else
+            echo "zzshare 盘后增强默认关闭，跳过安装"
+          fi
+
       - name: 恢复深度缓存
         uses: actions/cache/restore@v4
         with:
@@ -50,6 +62,8 @@ jobs:
           PUBLISH_MODE: actions
           CLS_SITE: ${{ secrets.CLS_SITE }}
           CLS_SHARECODE: ${{ secrets.CLS_SHARECODE }}
+          ZZSHARE_ENABLE: ${{ secrets.ZZSHARE_ENABLE }}
+          ZZSHARE_TOKEN: ${{ secrets.ZZSHARE_TOKEN }}
         run: python deep_refresh.py
 
       - name: 保存深度缓存（供盘中任务复用）
