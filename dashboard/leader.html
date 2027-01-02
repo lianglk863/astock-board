@@ -241,7 +241,7 @@ function renderDiscipline(){
   $("discipline").innerHTML=`<div class="discipline-block"><div class="block-title">当前行业客观条件</div>${conditions.map(c=>`<div class="condition"><span class="condition-icon ${c.ok?"ok":"wait"}">${c.ok?"✓":"·"}</span><span class="condition-text">${c.name}</span><span class="condition-value">${c.value}</span></div>`).join("")}</div><div class="discipline-block"><div class="block-title">四步交易纪律</div><div class="rules"><div class="rule"><div class="rule-num">01 / 选强</div><div class="rule-title">同线比较，不猜低位</div><div class="rule-text">先看行业是否共振，再比较行业内多周期强度与成交活跃度。</div></div><div class="rule"><div class="rule-num">02 / 确认</div><div class="rule-title">突破需要窗口配合</div><div class="rule-text">个股突破之外，仍需对照指数与板块；单挑走势不自动视为有效。</div></div><div class="rule"><div class="rule-num">03 / 反馈</div><div class="rule-title">先观察，再按反馈调整</div><div class="rule-text">不预设满仓，不因下跌盲目摊平；分段决策并记录依据。</div></div><div class="rule"><div class="rule-num">04 / 收手</div><div class="rule-title">本金与利润分开管理</div><div class="rule-text">预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。</div></div></div></div>`;
 }
 
-const SC_DEFAULT={use01:true,use02:true,use03:true,use04:true,minSector:60,minScore:60,minUpRatio:50,maxPct20:25,maxTurnover:20,maxPct:9.8,idxSymbol:"sh000001",idxMinPct:0};
+const SC_DEFAULT={use01:true,use02:true,use03:true,use04:true,minSector:60,minScore:60,minUpRatio:50,maxPct20:25,maxTurnover:20,maxPct:9.8,idxSymbol:"sh000001",idxMinPct:0,maxHead:10};
 const SC_KEY="astock_leader_decisions_v1";
 let scCfg={...SC_DEFAULT},scStage=4,scResult=null,scFormCode="",scDecisions=[];
 function loadDecisions(){try{scDecisions=JSON.parse(localStorage.getItem(SC_KEY)||"[]");if(!Array.isArray(scDecisions))scDecisions=[]}catch(e){scDecisions=[]}}
@@ -250,13 +250,15 @@ function exitLevels(s){const got=seriesFor(s);if(!got)return null;const c=got.ar
 
 function scIndex(){const items=DATA?.indices?.items||{};const sym=scCfg.idxSymbol||DATA?.indices?.default||"sh000001";return items[sym]||null}
 function indexWindowOk(){const idx=scIndex();return !!(idx&&idx.above_ma5&&idx.above_ma20&&Number.isFinite(Number(idx.pct))&&Number(idx.pct)>=Number(scCfg.idxMinPct))}
+function headLimit(rows,max){const n=Number(max)||0;return n>0?rows.slice().sort(scSorter).slice(0,n):rows.slice()}
 function scEval(){
   const marketMed=median(stocks.map(s=>s.pct)),idx=scIndex(),indexOk=indexWindowOk();
   const base=stocks.filter(s=>s.industry_key&&sectorMap.has(s.industry_key)&&!/ST/i.test(s.name)&&Number.isFinite(Number(s.pct20))&&s.pct20!==null);
   const f1=scCfg.use01?base.filter(s=>{const sec=sectorMap.get(s.industry_key);return sec.score>=scCfg.minSector&&Number(sec.pct5)>0&&Number(sec.pct10)>0&&Number(s.score)>=scCfg.minScore&&Number(s.amount)>=Number(sec.amountMedian||0)&&Number(s.pct20)>0}):base.slice();
   const f2=scCfg.use02?f1.filter(s=>{const sec=sectorMap.get(s.industry_key),br=breakoutInfo(s);return !!br?.hit&&Number(sec.pct)>0&&sec.upRatio>=scCfg.minUpRatio&&indexOk}):f1.slice();
   const f3=scCfg.use03?f2.filter(s=>Number(s.pct)>=0&&Number(s.pct5)>0&&Number(s.pct10)>0&&Number(s.pct20)<=scCfg.maxPct20):f2.slice();
-  const f4=scCfg.use04?f3.filter(s=>Number(s.turnover)<=scCfg.maxTurnover&&Number(s.pct)<=scCfg.maxPct):f3.slice();
+  const f4raw=scCfg.use04?f3.filter(s=>Number(s.turnover)<=scCfg.maxTurnover&&Number(s.pct)<=scCfg.maxPct):f3.slice();
+  const f4=headLimit(f4raw,scCfg.maxHead);
   return{base,f1,f2,f3,f4,marketMed,idx,indexOk,detailReady:!!DETAIL?.d};
 }
 function scCards(){
@@ -268,7 +270,7 @@ function scCards(){
     {key:"03",use:"use03",title:"反馈",quote:b("先观察，再按反馈调整")+"不预设满仓，不因下跌盲目摊平；分段决策并记录依据。",
      conds:[["20日涨幅 ≤","maxPct20","%"],["当日 ≥0、5/10日 >0（反馈为正才继续）；入选后可记录决策依据","",""] ]},
     {key:"04",use:"use04",title:"收手",quote:b("本金与利润分开管理")+"预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。",
-     conds:[["换手率 ≤","maxTurnover","%"],["当日涨幅 ≤","maxPct","%"],["自动给出 MA5 与20日平台高点作退出观察线；风险预算须手工预置","",""] ]}
+     conds:[["换手率 ≤","maxTurnover","%"],["当日涨幅 ≤","maxPct","%"],["评分头部最多","maxHead","只（0=不限）"],["自动给出 MA5 与20日平台高点作退出观察线；风险预算须手工预置","",""] ]}
   ];
   return cards.map(c=>`<div class="sc-card ${scCfg[c.use]?"active":""}"><div class="sc-head"><span class="sc-num">${c.key} / ${c.title}</span><label class="sc-switch"><input type="checkbox" data-use="${c.use}" ${scCfg[c.use]?"checked":""}>启用</label></div><div class="sc-quote">${c.quote}</div><div class="sc-conds">${c.conds.map(([label,cfg,unit])=>cfg==='__IDX_SELECT__'?`<div class="sc-cond"><span>${label}</span><span><select data-cfg="idxSymbol">${Object.entries(DATA?.indices?.items||{}).map(([k,v])=>`<option value="${esc(k)}" ${scCfg.idxSymbol===k?'selected':''}>${esc(v.name)} ${esc(k)}</option>`).join('')}</select></span></div>`:cfg?`<div class="sc-cond"><span>${label}</span><span><input type="number" step="0.1" data-cfg="${cfg}" value="${scCfg[cfg]}">${unit}</span></div>`:`<div class="sc-cond">${label}</div>`).join("")}</div></div>`).join("");
 }
@@ -288,7 +290,7 @@ function renderScreener(){
   $("scSummary").innerHTML=`全市场候选 ${r.base.length} → 四步全通过 <strong>${r.f4.length}</strong> 只`;
   const idxItems=Object.entries(DATA?.indices?.items||{});
   $("scIdxBar").innerHTML=`<span class="sc-idx-label">真实指数点位窗口（${esc(DATA?.indices?.trade_date||"--")} · ${esc(DATA?.indices?.source||"新浪财经")}）</span>`+(idxItems.length?idxItems.map(([k,v])=>`<span class="sc-idx-item ${scCfg.idxSymbol===k?"selected":""}" data-idx="${esc(k)}"><b>${esc(v.name)}</b> ${num(v.close)} <span class="${cls(v.pct)}">${pct(v.pct)}</span> <span class="ma">MA5 ${num(v.ma5)} / MA20 ${num(v.ma20)}</span> <span class="${v.window_ok?"sc-idx-ok":"sc-idx-no"}">${v.window_ok?"✓ 窗口开":"· 未站上"}</span></span>`).join(""):`<span class="sc-idx-no">真实指数数据不可用，02 确认条件不通过（不以全市场中位替代）</span>`);
-  $("scNote").innerHTML=`<b>映射口径：</b>01 选强=行业强度≥${scCfg.minSector}且行业5/10日为正、个股强度≥${scCfg.minScore}、成交额≥行业中位、20日涨幅>0；02 确认=20日平台突破(收盘>前20日最高且量比≥1.2)+板块当日中位>0+上涨家数占比≥${scCfg.minUpRatio}%+<b>真实指数点位窗口</b>（${esc(r.idx?.name||"所选指数不可用")}收盘 ${num(r.idx?.close)} 站上 MA5 ${num(r.idx?.ma5)} 与 MA20 ${num(r.idx?.ma20)}，且当日涨幅≥${scCfg.idxMinPct}%，当前${r.indexOk?"满足":"不满足"}）；03 反馈=当日≥0、5/10日>0、20日涨幅≤${scCfg.maxPct20}%；04 收手=换手率≤${scCfg.maxTurnover}%、当日涨幅≤${scCfg.maxPct}%，并预置退出观察线。<b>03/04 含人工执行纪律</b>，工具只做客观条件过滤与依据记录，不代做仓位决策、不构成投资建议。`;
+  $("scNote").innerHTML=`<b>映射口径：</b>01 选强=行业强度≥${scCfg.minSector}且行业5/10日为正、个股强度≥${scCfg.minScore}、成交额≥行业中位、20日涨幅>0；02 确认=20日平台突破(收盘>前20日最高且量比≥1.2)+板块当日中位>0+上涨家数占比≥${scCfg.minUpRatio}%+<b>真实指数点位窗口</b>（${esc(r.idx?.name||"所选指数不可用")}收盘 ${num(r.idx?.close)} 站上 MA5 ${num(r.idx?.ma5)} 与 MA20 ${num(r.idx?.ma20)}，且当日涨幅≥${scCfg.idxMinPct}%，当前${r.indexOk?"满足":"不满足"}）；03 反馈=当日≥0、5/10日>0、20日涨幅≤${scCfg.maxPct20}%；04 收手=换手率≤${scCfg.maxTurnover}%、当日涨幅≤${scCfg.maxPct}%，并预置退出观察线。<b>头部集中度：</b>按量价强度分降序最多保留 ${scCfg.maxHead||"全部"} 只（设为 0 取消）；分段回测显示 Top5~10 在样本内外与三段滚动均为净正、优于 Top50，但仅成立于低摩擦成本假设（0.5% 往返成本时优势消失），且单一市场阶段，属风险集中提示，不构成收益承诺。<b>03/04 含人工执行纪律</b>，工具只做客观条件过滤与依据记录，不代做仓位决策、不构成投资建议。`;
   const stageName=["候选池","01 选强","02 确认","03 反馈","04 收手"][scStage];
   $("scResultTitle").textContent=`${String(scStage)==="4"&&scCfg.use01&&scCfg.use02&&scCfg.use03&&scCfg.use04?"四步全通过":`通过 ${stageName}`}：${rows.length} 只`;
   $("scResultSub").textContent=r.detailReady?"按量价强度分降序 · 点「同行K线」直接对比同行业走势":"日K加载中，02 确认条件将在加载完成后自动重算";

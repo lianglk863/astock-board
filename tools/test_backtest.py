@@ -91,6 +91,44 @@ class EvaluateTest(unittest.TestCase):
         self.assertAlmostEqual(r["total_ret"], 5.0, places=2)
         self.assertAlmostEqual(r["max_dd"], 0.0, places=3)
 
+    def test_cost_and_score_sort(self):
+        data = {
+            "sh600001": {"d": ["d0", "d1", "d2"], "o": [10, 10, 10],
+                         "h": [10] * 3, "l": [10] * 3, "c": [10, 12, 13], "v": [1] * 3},
+            "sh600002": {"d": ["d0", "d1", "d2"], "o": [10, 10, 10],
+                         "h": [10] * 3, "l": [10] * 3, "c": [10, 9, 8], "v": [1] * 3},
+        }
+        idx = {s: {d: i for i, d in enumerate(k["d"])} for s, k in data.items()}
+        signals = [{"di": 1, "date": "d1", "sym": "sh600001", "score": 50},
+                   {"di": 1, "date": "d1", "sym": "sh600002", "score": 90}]
+        gross = bt.evaluate(signals, data, ["d0", "d1", "d2"], idx, 1,
+                            max_per_day=1, sort_by_score=False)
+        net = bt.evaluate(signals, data, ["d0", "d1", "d2"], idx, 1,
+                          max_per_day=1, cost_pct=0.15, sort_by_score=True)
+        self.assertAlmostEqual(gross["avg_ret"], 30.0, places=3)
+        self.assertAlmostEqual(net["avg_ret"], -20.15, places=3)
+        self.assertAlmostEqual(net["gross_avg"], -20.0, places=3)
+
+
+class WalkForwardTest(unittest.TestCase):
+    def test_split_windows_is_ordered_and_disjoint(self):
+        ds = [f"2026-01-{i:02d}" for i in range(1, 31)]
+        is_d, oos_d, folds = bt.split_windows(ds, is_ratio=0.65, folds=3)
+        self.assertEqual(len(is_d), 19)
+        self.assertEqual(len(oos_d), 11)
+        self.assertEqual(set(is_d) & set(oos_d), set())
+        self.assertEqual(sorted(sum(folds, [])), ds)
+        self.assertEqual(len(folds), 3)
+
+    def test_robust_pass_requires_both_segments_and_folds(self):
+        good_is = {"avg_ret": 0.2}
+        good_oos = {"avg_ret": 0.3, "trades": 150}
+        folds = [{"avg_ret": 0.1}, {"avg_ret": -0.1}, {"avg_ret": 0.4}]
+        self.assertTrue(bt.robust_pass(good_is, good_oos, folds))
+        self.assertFalse(bt.robust_pass({"avg_ret": -0.1}, good_oos, folds))
+        self.assertFalse(bt.robust_pass(good_is, {"avg_ret": 0.3, "trades": 10}, folds))
+        self.assertFalse(bt.robust_pass(good_is, good_oos, [{"avg_ret": -0.1}] * 3))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

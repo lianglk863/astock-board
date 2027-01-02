@@ -159,7 +159,7 @@ def sentiment_proxy(rows):
     return sealed, (sealed / max(1, sealed + broken) * 100)
 
 
-def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=None, start_date=None):
+def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=None, start_date=None, name_map=None):
     """逐日逐股调用生产 pattern_engine 与评分，产出 T 日收盘信号表。
 
     start_date 只限制「信号采集区间」；形态与指标仍使用完整前置历史做预热，
@@ -192,7 +192,8 @@ def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=No
                 continue
             hist = {c: k[c][:i + 1] for c in ("o", "h", "l", "c", "v")}
             try:
-                pat = pe.recognize(sym, hist)
+                # 与生产 dashboard_data.py 一致传入证券简称，避免 ST 涨停阈值误判
+                pat = pe.recognize(sym, hist, name=(name_map or {}).get(sym))
             except Exception:
                 continue
             hits = [key for key, (ok, _) in pat.items() if ok]
@@ -203,14 +204,22 @@ def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=No
     return signals, daily_stats
 
 
-def evaluate(signals, data, dates, date_index, horizon=1, max_per_day=50):
-    """等权组合的逐笔收益与组合最大回撤。买入=T+1 开盘，卖出=T+horizon 收盘。"""
+def evaluate(signals, data, dates, date_index, horizon=1, max_per_day=50, cost_pct=0.0, sort_by_score=False):
+    """等权组合的逐笔收益与组合最大回撤。买入=T+1 开盘，卖出=T+horizon 收盘。
+
+    cost_pct 为往返摩擦成本（百分点，含佣金/印花税/滑点），默认 0 保持历史口径。
+    sort_by_score=True 时每日按量价强度分降序取前 max_per_day 只（集中度口径）。
+    """
     by_day = defaultdict(list)
     for s in signals:
         by_day[s["di"]].append(s)
-    equity, curve, wins, rets = 1.0, [], 0, []
+    equity, curve, wins, rets, gross = 1.0, [], 0, [], []
     for di in sorted(by_day):
-        picks = by_day[di][:max_per_day] if max_per_day else by_day[di]
+        picks = by_day[di]
+        if sort_by_score:
+            picks = sorted(picks, key=lambda x: -x["score"])[:max_per_day] if max_per_day else picks
+        else:
+            picks = picks[:max_per_day] if max_per_day else picks
         day_rets = []
         for s in picks:
             k = data.get(s["sym"])
@@ -222,9 +231,11 @@ def evaluate(signals, data, dates, date_index, horizon=1, max_per_day=50):
             sell = _f(k["c"][sell_i])
             if not buy or not sell or buy <= 0:
                 continue
-            r = (sell / buy - 1) * 100
+            g = (sell / buy - 1) * 100
+            r = g - cost_pct
             day_rets.append(r)
             rets.append(r)
+            gross.append(g)
             if r > 0:
                 wins += 1
         if not day_rets:
@@ -242,14 +253,52 @@ def evaluate(signals, data, dates, date_index, horizon=1, max_per_day=50):
         "horizon": horizon, "trades": len(rets), "active_days": len(curve),
         "win_rate": round(wins / len(rets) * 100, 2) if rets else None,
         "avg_ret": round(sum(rets) / len(rets), 3) if rets else None,
+        "gross_avg": round(sum(gross) / len(gross), 3) if gross else None,
         "median_ret": round(sorted(rets)[len(rets) // 2], 3) if rets else None,
         "profit_factor": round(sum(pos) / abs(sum(neg)), 3) if neg and sum(neg) else None,
         "total_ret": round((equity - 1) * 100, 2),
         "max_dd": round(max_dd, 2),
+        "cost_pct": cost_pct,
     }
 
 
-def sweep(signals, daily_stats, data, dates, date_index, horizon=1):
+def split_windows(signal_dates, is_ratio=0.65, folds=3):
+    """把信号日按时序切为样本内/样本外及等长滚动折，纯函数、无随机。"""
+    ds = sorted(signal_dates)
+    cut = int(len(ds) * is_ratio)
+    is_dates, oos_dates = ds[:cut], ds[cut:]
+    fold_dates = [ds[int(len(ds) * i / folds):int(len(ds) * (i + 1) / folds)] for i in range(folds)]
+    return is_dates, oos_dates, fold_dates
+
+
+def robust_pass(is_m, oos_m, fold_metrics, min_oos_trades=100, min_pos_folds=2):
+    """稳健判据：样本内外净均值均>0、样本外笔数达标、滚动折至少 2 段为正。"""
+    ia, oa = is_m.get("avg_ret"), oos_m.get("avg_ret")
+    pos = sum(1 for m in fold_metrics if (m.get("avg_ret") or 0) > 0)
+    return bool(ia is not None and oa is not None and ia > 0 and oa > 0
+                and oos_m.get("trades", 0) >= min_oos_trades and pos >= min_pos_folds)
+
+
+def walk_forward_report(signals, data, dates, date_index, cost_pct=0.15, topns=(5, 8, 10, 20, 50)):
+    """评分集中度（每日 TopN）的样本内外 + 滚动折验证，用于替代拍脑袋调参。"""
+    sig_dates = sorted({s["date"] for s in signals})
+    is_dates, oos_dates, fold_dates = split_windows(sig_dates)
+    sets = [set(is_dates), set(oos_dates)] + [set(x) for x in fold_dates]
+    buckets = [[s for s in signals if s["date"] in d] for d in sets]
+    out = {}
+    for topn in topns:
+        ms = [evaluate(b, data, dates, date_index, 1, max_per_day=topn,
+                       cost_pct=cost_pct, sort_by_score=True) for b in buckets]
+        rec = {"topn": topn, "is": ms[0], "oos": ms[1], "folds": ms[2:],
+               "robust": robust_pass(ms[0], ms[1], ms[2:])}
+        out[f"top{topn}"] = rec
+    return {"cost_pct": cost_pct, "is_dates": [is_dates[0], is_dates[-1]],
+            "oos_dates": [oos_dates[0], oos_dates[-1]],
+            "fold_ranges": [[x[0], x[-1]] for x in fold_dates],
+            "concentration": out}
+
+
+def sweep(signals, daily_stats, data, dates, date_index, horizon=1, cost_pct=0.0):
     """参数敏感性：评分 TopN × 情绪代理阈值档（来自 sentiment_config 默认与变体）。"""
     mood_by_date = {x["date"]: x for x in daily_stats}
     variants = {
@@ -270,7 +319,8 @@ def sweep(signals, daily_stats, data, dates, date_index, horizon=1):
             for di, lst in by_day.items():
                 lst.sort(key=lambda x: -x["score"])
                 picked.extend(lst[:topn])
-            out[f"{name}|top{topn}"] = evaluate(picked, data, dates, date_index, horizon, max_per_day=topn)
+            out[f"{name}|top{topn}"] = evaluate(picked, data, dates, date_index, horizon,
+                                                max_per_day=topn, cost_pct=cost_pct)
     return out
 
 
@@ -281,46 +331,54 @@ def main():
     ap.add_argument("--max-stocks", type=int, default=600, help="参与形态识别的股票数上限；0 表示全市场")
     ap.add_argument("--months", type=int, default=None, help="仅统计最近 N 个自然月的信号（前置历史仍用于形态预热）")
     ap.add_argument("--start-date", default=None, help="显式指定信号采集起点 YYYY-MM-DD（优先于 --months）")
+    ap.add_argument("--cost", type=float, default=0.0, help="往返交易成本（百分点，如 0.15）；默认 0 保持历史口径")
+    ap.add_argument("--walk-forward", action="store_true", help="附带输出样本内外+滚动折的评分集中度验证报告")
     ap.add_argument("--out", default=os.path.join(ROOT, "backtest_report.json"))
     args = ap.parse_args()
 
     data = load_kline(args.kline)
     dates = align_dates(data)
     date_index = {sym: {d: i for i, d in enumerate(k["d"])} for sym, k in data.items()}
-    industry_map = {}
+    industry_map, name_map = {}, {}
     if os.path.exists(args.industry_map):
         try:
             dj = json.load(open(args.industry_map, encoding="utf-8"))
-            industry_map = {str(s.get("code")): s.get("industry_key", "") for s in dj.get("screen", [])}
+            sym_map = dj.get("sym_map", {}) or {}
+            for s in dj.get("screen", []):
+                code = str(s.get("code", ""))
+                industry_map[code] = s.get("industry_key", "")
+                if s.get("name"):
+                    name_map[sym_map.get(code, code)] = s.get("name")
         except Exception:
             pass
     start_date = args.start_date or (window_start_date(dates[-1], args.months) if args.months else None)
-    print(f"加载 {len(data)} 只 × {len(dates)} 个交易日（{dates[0]} ~ {dates[-1]}），行业映射 {len(industry_map)} 只", flush=True)
+    print(f"加载 {len(data)} 只 × {len(dates)} 个交易日（{dates[0]} ~ {dates[-1]}），行业映射 {len(industry_map)} 只，简称 {len(name_map)} 只", flush=True)
     if start_date:
         print(f"信号窗口：{start_date} ~ {dates[-1]}（前置历史 {dates[0]} ~ {start_date} 仅用于形态预热）", flush=True)
     signals, daily_stats = collect_signals(data, dates, date_index, industry_map,
-                                           args.max_stocks or None, start_date=start_date)
+                                           args.max_stocks or None, start_date=start_date,
+                                           name_map=name_map)
     print(f"形态信号事件 {len(signals)} 条，情绪代理覆盖 {len(daily_stats)} 日", flush=True)
     by_pattern = {}
     for key in pe.ALL_PATTERNS:
         k = key[0] if isinstance(key, tuple) else key
         subset = [s for s in signals if k in s["patterns"]]
-        by_pattern[k] = evaluate(subset, data, dates, date_index, 1)
+        by_pattern[k] = evaluate(subset, data, dates, date_index, 1, cost_pct=args.cost)
     result = {
-        "method": "T日收盘信号→T+1开盘买入→T+h收盘卖出；只访问[:T+1]；等权每日最多50只；无成本/滑点",
+        "method": "T日收盘信号→T+1开盘买入→T+h收盘卖出；只访问[:T+1]；等权每日最多50只；往返成本由 --cost 指定",
         "sample": {"stocks": len(data), "pattern_stocks": args.max_stocks or len(data),
                    "dates": len(dates), "start": dates[0], "end": dates[-1], "signals": len(signals),
                    "signal_window_start": start_date or dates[0], "signal_days": len(daily_stats),
-                   "window_months": args.months},
+                   "window_months": args.months, "cost_pct": args.cost},
         "limitations": [
             "情绪口径为日K代理封板率，不等同生产链路的东财涨停池+炸板池",
             "行业映射为当前快照回溯历史，存在行业变更与幸存者偏差",
-            f"信号样本 {len(daily_stats)} 个交易日、单一市场阶段，未扣交易成本/滑点/停牌/涨跌停不可成交",
+            f"信号样本 {len(daily_stats)} 个交易日、单一市场阶段，成本 {args.cost}% 为固定假设，未计停牌/涨跌停不可成交",
             "历史表现不能证明未来有效，不构成投资建议",
         ],
         "patterns_t1": by_pattern,
-        "sensitivity_t1": sweep(signals, daily_stats, data, dates, date_index, 1),
-        "horizons": {str(h): evaluate(signals, data, dates, date_index, h) for h in HORIZONS},
+        "sensitivity_t1": sweep(signals, daily_stats, data, dates, date_index, 1, cost_pct=args.cost),
+        "horizons": {str(h): evaluate(signals, data, dates, date_index, h, cost_pct=args.cost) for h in HORIZONS},
     }
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
@@ -329,6 +387,16 @@ def main():
     for k, v in by_pattern.items():
         print(f"  {k:<20} n={v['trades']:>5} win={v['win_rate']} avg={v['avg_ret']} dd={v['max_dd']}")
     print("参数敏感性（默认阈值+Top50）：", result["sensitivity_t1"].get("default(80/65/45)|top50"))
+    if args.walk_forward:
+        wf = walk_forward_report(signals, data, dates, date_index, cost_pct=max(args.cost, 0.15))
+        wf_path = os.path.splitext(args.out)[0] + "_walk_forward.json"
+        with open(wf_path, "w", encoding="utf-8") as f:
+            json.dump(wf, f, ensure_ascii=False, indent=2)
+        print(f"\n评分集中度分段验证（成本 {wf['cost_pct']}%）→ {wf_path}")
+        for key, rec in wf["concentration"].items():
+            print(f"  {key:<7} IS {rec['is']['win_rate']}%/{rec['is']['avg_ret']}%  "
+                  f"OOS {rec['oos']['win_rate']}%/{rec['oos']['avg_ret']}%  "
+                  f"稳健={'是' if rec['robust'] else '否'}")
 
 
 if __name__ == "__main__":
