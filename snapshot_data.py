@@ -41,8 +41,8 @@ TOP_N = 100
 MIN_TOTAL = 5000
 
 # 快照档需要继承的逐股字段（来自上一版 screen，按 code 对齐）
-INHERIT_SCREEN_FIELDS = ("pct5", "pct10", "vol_ratio", "newhigh",
-                         "pats", "pat_desc", "st_anomaly")
+INHERIT_SCREEN_FIELDS = ("industry_key", "industry", "pct5", "pct10", "pct20",
+                         "vol_ratio", "newhigh", "pats", "pat_desc", "st_anomaly")
 # 深度档字段整块继承，不在快照档重算
 INHERIT_BLOCKS = ("pattern_results", "multi_resonance", "kline", "alerts",
                   "kline_date", "kline_live", "pattern_date", "pattern_live",
@@ -131,7 +131,11 @@ def build():
             "pe": float(r.get("per", 0)),
         }
         for k in INHERIT_SCREEN_FIELDS:
-            s[k] = old.get(k) if k in old else (False if k == "newhigh" else ([] if k in ("pats", "pat_desc") else None))
+            fallback = (False if k == "newhigh" else
+                        [] if k in ("pats", "pat_desc") else
+                        "未分类" if k == "industry" else
+                        "" if k == "industry_key" else None)
+            s[k] = old.get(k) if k in old else fallback
         stocks.append(s)
     if len(stocks) < MIN_TOTAL:
         print(f"[快照档] 有效股票仅 {len(stocks)} 只（< {MIN_TOTAL}），保留上一版", file=sys.stderr)
@@ -146,7 +150,7 @@ def build():
 
     boards = ["沪深主板", "科创板", "创业板"]
     leaderboards = {}
-    for label, field in [("当日", "pct"), ("5日", "pct5"), ("10日", "pct10")]:
+    for label, field in [("当日", "pct"), ("5日", "pct5"), ("10日", "pct10"), ("20日", "pct20")]:
         leaderboards[f"涨幅榜-{label}"] = {
             "all": top_by(field),
             **{b: top_by(field, TOP_N, b) for b in boards},
@@ -238,8 +242,9 @@ def build():
 
     # 新高榜沿用上一版（依赖日K历史，快照档不重算）
     newhigh = prev.get("newhigh", [])
-    screen_fields = ("code", "name", "board", "price", "pct", "pct5", "pct10",
-                     "turnover", "amount", "pe", "vol_ratio", "newhigh", "pats", "pat_desc", "st_anomaly")
+    screen_fields = ("code", "name", "board", "price", "industry_key", "industry",
+                     "pct", "pct5", "pct10", "pct20", "turnover", "amount", "pe",
+                     "vol_ratio", "newhigh", "pats", "pat_desc", "st_anomaly")
     screen_data = [{k: s.get(k) for k in screen_fields} for s in stocks]
 
     warnings = list(dd.WARNINGS) + _warnings_from_stats(stocks)

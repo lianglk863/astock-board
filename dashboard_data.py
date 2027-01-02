@@ -49,6 +49,11 @@ try:
 except ImportError:
     ne = None
 
+try:
+    import industry_data as ind_data
+except ImportError:
+    ind_data = None
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE_DIR, "dashboard", "data.json")
 MARKET_SNAPSHOT = os.path.join(BASE_DIR, ".astock_cache", "market_snapshot.json")
@@ -179,6 +184,17 @@ def build(force=False):
             pattern_prev[sym] = pe.recognize(sym, hp, name=name_map.get(sym)) if hp else {}
         print("形态识别完成（含昨日对比）", file=sys.stderr)
 
+    # 申万一级行业映射：仅供龙头工作台分组，失败不阻断原看板。
+    industry_obj = {"source": "新浪财经·申万一级行业", "generated": "", "mapping": {}, "sectors": []}
+    industry_meta = {"source": industry_obj["source"], "generated": "", "count": 0, "mapped": 0, "coverage": 0}
+    if ind_data is not None:
+        industry_obj, industry_warnings = ind_data.load_industries(market, force=False)
+        industry_meta = ind_data.metadata(industry_obj, market)
+        WARNINGS.extend(industry_warnings)
+    else:
+        WARNINGS.append("industry_data 模块不可用，龙头工作台行业分组为空")
+    industry_mapping = industry_obj.get("mapping") or {}
+
     # 统一股票基础数据 + 选股器所需字段
     stocks = []
     for r in market:
@@ -201,15 +217,19 @@ def build(force=False):
         prev_keys = {k for k, (ok, d) in prev.items() if ok}
         pat_new = [k for k in pat_keys if k not in prev_keys]   # 今日新触发
         pat_del = [k for k in prev_keys if k not in pat_keys]   # 今日失效
+        industry_hit = industry_mapping.get(str(r.get("code") or ""))
         stocks.append({
             "symbol": symbol, "code": r["code"], "name": r["name"],
             "board": board_of(symbol), "price": price,
+            "industry_key": industry_hit[0] if industry_hit else "",
+            "industry": industry_hit[1] if industry_hit else "未分类",
             "pct": float(r.get("changepercent", 0)),
             "turnover": float(r.get("turnoverratio", 0)),
             "amount": float(r.get("amount", 0)) / 1e8,
             "pe": float(r.get("per", 0)),
             "pct5": az.pct_change(h, 5),
             "pct10": az.pct_change(h, 10),
+            "pct20": az.pct_change(h, 20),
             "vol_ratio": round(vol_ratio, 2),
             "newhigh": nh is not None,
             "pats": pat_keys,
@@ -236,7 +256,7 @@ def build(force=False):
 
     boards = ["沪深主板", "科创板", "创业板"]
     leaderboards = {}
-    for label, field in [("当日", "pct"), ("5日", "pct5"), ("10日", "pct10")]:
+    for label, field in [("当日", "pct"), ("5日", "pct5"), ("10日", "pct10"), ("20日", "pct20")]:
         leaderboards[f"涨幅榜-{label}"] = {
             "all": top_by(field),
             **{b: top_by(field, TOP_N, b) for b in boards},
@@ -407,8 +427,9 @@ def build(force=False):
     newhigh.sort(key=lambda x: x["pct"], reverse=True)
 
     # 全市场精简数据（供前端交互筛选 + 搜索排序翻页）
-    screen_fields = ("code", "name", "board", "price", "pct", "pct5", "pct10",
-                     "turnover", "amount", "pe", "vol_ratio", "newhigh", "pats", "pat_desc", "st_anomaly")
+    screen_fields = ("code", "name", "board", "price", "industry_key", "industry",
+                     "pct", "pct5", "pct10", "pct20", "turnover", "amount", "pe",
+                     "vol_ratio", "newhigh", "pats", "pat_desc", "st_anomaly")
     screen_data = [{k: s.get(k) for k in screen_fields} for s in stocks]
 
     # 形态选股结果：按形态归类，排序规则 = 今日新触发("新") → 延续 → 今日失效("删")
@@ -563,6 +584,7 @@ def build(force=False):
             "newhigh": len(newhigh),
         },
         "heat": heat,
+        "industry_meta": industry_meta,
         "leaderboards": leaderboards,
         "volume_boards": volume_boards,
         "limitup": limitup,

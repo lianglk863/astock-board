@@ -1,7 +1,7 @@
 {
   "name": "A股市场看板",
   "short_name": "A股看板",
-  "description": "A股全市场数据看板：涨幅榜 / 成交量榜 / 涨停梯队 / 形态选股 / K线详情",
+  "description": "A股全市场数据看板：行业主线 / 龙头日K矩阵 / 多周期涨幅 / 涨停梯队 / 形态选股",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

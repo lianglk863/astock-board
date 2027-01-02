@@ -13,6 +13,34 @@
 - **个股详情**：日 K / 成交量 / 分时图（5 分钟线），交互式高级图表
 - **消息 × 盘面共振**：财联社电报标题与涨停池行业/概念互相印证，产出共振主线/待验证/背离
 - **PWA / 移动端**：Service Worker 离线缓存、版本徽章自动更新、防旧缓存自检
+- **主线龙头工作台**：申万一级行业主线榜、行业内量价龙头、6/9/12 股日 K 矩阵、归一化相对强弱、当日/5日/10日/20日涨幅排行、关注池与共振纪律检查
+
+## 主线龙头工作台
+
+入口：`/leader.html`，原市场首页也提供直达按钮。页面不替代原看板，新增功能均复用现有 `data.json` 与 `detail.json`。
+
+- **行业映射**：`industry_data.py` 从新浪获取申万一级行业目录及成分股，按代码写入 `screen.industry_key / industry`。映射默认缓存 7 天，失败回退旧缓存；5 分钟快照档直接继承上一版字段，不增加行业接口请求。
+- **龙头排序**：行业内按当日 30% + 5日 25% + 10日 20% + 成交额 15% + 换手率 10% 的分位排名计算 0–100 量价强度分。它不是收益预测，也不是买入信号。
+- **板块强度**：跨行业比较中位当日/5日/10日涨幅、上涨家数占比和成交额，点击行业即可同轴对比其领先股。
+- **K 线对比**：默认同时显示 6 只，支持 9/12 只；含 MA5/10/20、成交量、20 日平台突破与量比。相对强弱模式把区间首个有效收盘归一为 100，便于观察谁持续领涨。
+- **多周期排行**：当日、5日、10日、20日，支持全市场/当前行业/关注池、股票搜索、ST 与上市不足 20 日过滤。关注池只保存在本机浏览器。
+- **纪律检查**：把板块动量、市场广度、龙头多周期动量、成交活跃和 20 日突破放在同一面板；不连接券商、不自动下单。
+
+完整档首次刷新会生成行业字段；如果线上 `data.json` 仍由旧版本生成，页面会明确提示先运行完整刷新，而不会伪造行业分组。
+
+本地生成独立预览（嵌入行情和每个行业强度前 12 只的日 K）：
+
+```bash
+python tools/build_leader_preview.py --download   # 下载当前 Pages 快照并生成
+python tools/build_leader_preview.py              # 使用本地 data/detail 构建
+python dashboard/serve.py --port 8899             # 打开 /leader.html
+```
+
+离线回归测试：
+
+```bash
+python tools/test_leader_workbench.py
+```
 
 ## 架构
 
@@ -22,7 +50,8 @@
 财联社电报 ──┘
 新浪分时/K线 ─┐
 东财涨停池   ─┼─→ refresh_dashboard.py（每10分钟·深度档）：分时重抓+实时bar叠加+形态+共振 → Pages
-财联社电报   ─┘
+财联社电报   ─┤
+申万行业成分 ─┘                industry_data.py：行业映射缓存7天，供龙头工作台分组
 盘前 08:30 / 盘后 15:30 deep_refresh.py：全市场深度K线重抓 → Actions Cache
 ```
 
@@ -76,7 +105,7 @@ python refresh_dashboard.py             # 深度档完整刷新
 
 ## 数据源与致谢
 
-- 行情/K线/分时：[新浪财经](https://finance.sina.com.cn)、[腾讯行情](https://gu.qq.com)（免费公开接口）
+- 行情/K线/分时/申万一级行业成分：[新浪财经](https://finance.sina.com.cn)、[腾讯行情](https://gu.qq.com)（免费公开接口）
 - 涨停池/行业概念：[东方财富](https://www.eastmoney.com)
 - 电报/快讯：财联社官方公开接口（可选配镜像站 Secrets，额外获得 VIP 研报/话题广场）
 - 图表库：[ECharts](https://echarts.apache.org)（Apache-2.0）、[HQChart](https://github.com/jones2000/HQChart)（Apache-2.0，仅学习使用）、[jQuery](https://jquery.com)（MIT）

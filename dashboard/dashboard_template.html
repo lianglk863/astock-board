@@ -195,6 +195,7 @@
 <div data-page-node-id="UVotCgJ1vyejCDOH25gPcL" class="ver-alert" id="verAlert"><span data-page-node-id="DD6MbWCG6QZmDUXvotWyuT" id="verAlertTxt"></span><button data-page-node-id="aBdLmNHeZ69LpydxFDcraC" id="verReloadBtn"><!--pnid:SXxKKafx2GyGqMQVU0M9Re-->清缓存并刷新到最新版</button></div>
 <div id="dataWarn" class="ver-alert" style="display:none"><span id="dataWarnTxt"></span></div>
 <div data-page-node-id="Y8sYDPJnUoh0gMejgpjbtc" class="sub" id="subtitle"><!--pnid:R78t6eH2WbzHcpUZhdbDTT-->加载中...</div>
+<div style="margin:0 0 14px"><a href="./leader.html" style="display:inline-block;border:1px solid #8b7035;background:#211c11;color:#f0c56e;padding:9px 14px;border-radius:7px;font-size:13px;font-weight:600">进入主线龙头工作台 → 同行业日K / 龙头 / 多周期排行</a></div>
 
 <div data-page-node-id="Qs2nE4gkYyMSt6OkwwW0Ys" class="grid g4" id="overview"></div>
 
@@ -656,11 +657,10 @@ function expandRows(el){
   el.remove();
 }
 function renderBoard(title,arr){
-  const cols=['#','名称','代码','板块','现价','涨幅','5日%','10日%','额(亿)'];
+  const cols=['#','名称','代码','板块','现价','涨幅','5日%','10日%','20日%','额(亿)'];
   const rowFn=(s,i)=>`<td>${i+1}</td><td>${slink(s.code,s.name)}${stFlag(s)}</td><td>${s.code}</td><td>${s.board}</td>
       <td>${fnum(s.price)}</td><td class="${cls(s.pct)}">${sign(s.pct)}%</td>
-      <td class="${cls(s.pct5)}">${sign(s.pct5)}</td><td class="${cls(s.pct10)}">${sign(s.pct10)}</td>
-      <td>${fnum(s.amount)}</td>`;
+      <td class="${cls(s.pct5)}">${sign(s.pct5)}</td><td class="${cls(s.pct10)}">${sign(s.pct10)}</td><td class="${cls(s.pct20)}">${sign(s.pct20)}</td><td>${fnum(s.amount)}</td>`;
   return boardRows(title,arr,cols,rowFn,'lb');
 }
 function renderLb(){
