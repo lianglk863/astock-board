@@ -19,6 +19,19 @@
 @media(max-width:1280px){.chart-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,1fr)}.hero-metrics{grid-template-columns:repeat(2,1fr);row-gap:14px}.hero-metric:nth-child(3){border-left:0;padding-left:0}}
 @media(max-width:900px){.topbar-inner{padding:10px 14px;flex-wrap:wrap;gap:10px}.top-data{order:3;width:100%;margin-left:0;font-size:10px}.topbar .btn.primary{margin-left:auto}.shell{padding:14px}.workspace{grid-template-columns:1fr}.sector-panel{position:static;max-height:330px}.sector-list{max-height:210px}.sector-hero{grid-template-columns:1fr}.chart-grid{grid-template-columns:1fr}.discipline-grid{grid-template-columns:1fr}.relative-chart{height:390px}.section-head{align-items:flex-start}.section-heading{width:100%}.footer{padding:0 14px 24px}.brand p{display:none}}
 @media(max-width:520px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:13px;min-height:96px}.kpi-value{font-size:18px}.kpi-sub{font-size:10px}.sector-hero{padding:16px}.sector-hero h2{font-size:24px}.hero-metrics{grid-template-columns:1fr 1fr}.rules{grid-template-columns:1fr}.table-search{width:130px}.topbar .btn.small{padding:6px 8px}.brand h1{font-size:15px}.brand-mark{width:32px;height:32px}.chart{height:190px}}
+
+.screener-body{padding:16px 18px}.sc-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sc-card{border:1px solid var(--line);background:#0e141c;border-radius:8px;padding:12px 13px}.sc-card.active{border-color:#5e5132;background:linear-gradient(160deg,rgba(232,189,102,.07),#0e141c)}
+.sc-head{display:flex;align-items:center;gap:8px}.sc-num{color:var(--accent);font-size:10px;font-weight:700}.sc-title{font-size:12px;font-weight:700}.sc-switch{margin-left:auto;color:var(--muted);font-size:10px;display:flex;align-items:center;gap:4px;cursor:pointer}.sc-switch input{accent-color:var(--accent)}
+.sc-quote{color:var(--muted);font-size:10px;line-height:1.55;margin:8px 0}.sc-quote b{display:block;color:#cbd4df;font-weight:650;margin-bottom:3px}.sc-conds{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#a9b6c6}.sc-cond{display:flex;align-items:center;justify-content:space-between;gap:6px}.sc-cond input[type=number]{width:62px;background:#0a0f16;border:1px solid var(--line);border-radius:5px;color:var(--text);padding:3px 5px;text-align:right;font-size:10px}.sc-hit{color:var(--accent);font-weight:650}
+.sc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.sc-funnel{display:flex;gap:6px;flex-wrap:wrap}.sc-funnel button{border:1px solid var(--line);background:#0b1119;color:var(--muted);border-radius:6px;padding:6px 9px;font-size:11px}.sc-funnel button.active{border-color:var(--accent);color:var(--accent);background:rgba(232,189,102,.08)}.sc-funnel b{color:var(--text);margin-left:4px}
+.sc-summary{margin-left:auto;font-size:11px;color:var(--muted)}.sc-summary strong{color:var(--accent);font-size:14px}.sc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sc-note{color:var(--muted);font-size:10px;line-height:1.7;margin-top:10px;padding:9px 11px;border:1px solid #2a3545;border-radius:7px;background:#0c121a}.sc-note b{color:#cbd4df}
+.sc-result-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 8px}.sc-result-title{font-size:12px;font-weight:700}.sc-table{min-width:1120px}.sc-table td,.sc-table th{padding:9px 8px;font-size:11px}.sc-table td:nth-child(n+4):nth-child(-n+10){text-align:right}.sc-table th:last-child,.sc-table td:last-child{position:sticky;right:0;background:var(--panel);z-index:1;box-shadow:-8px 0 12px rgba(0,0,0,.18)}.sc-table thead th:last-child{z-index:3;background:#131b26}.sc-table tbody tr:hover td:last-child{background:#141e29}
+.sc-log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.sc-log-item{border:1px solid var(--line);background:#0c121a;border-radius:7px;padding:10px 11px;font-size:11px}.sc-log-top{display:flex;align-items:center;gap:8px}.sc-log-meta{color:var(--muted);font-size:10px;line-height:1.65;margin-top:6px;word-break:break-all}.sc-log-meta b{color:#cbd4df;font-weight:600}.sc-log-actions{margin-left:auto;display:flex;gap:5px}
+.sc-form{border:1px solid #5e5132;background:#12161a;border-radius:8px;padding:12px;margin-top:10px;display:grid;gap:8px}.sc-form-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sc-form label{font-size:11px;color:var(--muted)}.sc-form input,.sc-form textarea{background:#0a0f16;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px 9px;font-size:11px}.sc-form input:focus,.sc-form textarea:focus{outline:none;border-color:var(--accent)}.sc-form .grow{flex:1;min-width:180px}
+@media(max-width:1100px){.sc-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.sc-steps{grid-template-columns:1fr}.sc-log{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -74,6 +87,22 @@
             <input class="search table-search" id="stockSearch" placeholder="搜索股票 / 代码 / 行业">
           </div>
           <div class="table-wrap" id="rankTable"></div>
+        </section>
+        <section class="panel section" id="screenerSection">
+          <div class="section-head">
+            <div class="section-heading"><div class="section-title">四步纪律选股器</div><div class="section-sub">把「选强 / 确认 / 反馈 / 收手」逐条变成可复核的筛选条件，逐层列举符合条件个股</div></div>
+            <div class="sc-actions"><button class="btn small" id="scReset">恢复默认阈值</button><button class="btn primary small" id="scRun">重新筛选</button></div>
+          </div>
+          <div class="screener-body">
+            <div class="sc-steps" id="scSteps"></div>
+            <div class="sc-bar"><div class="sc-funnel" id="scFunnel"></div><div class="sc-summary" id="scSummary"></div></div>
+            <div class="sc-note" id="scNote"></div>
+            <div class="sc-result-head"><div class="sc-result-title" id="scResultTitle"></div><span class="muted" id="scResultSub" style="font-size:10px"></span></div>
+            <div class="table-wrap" id="scTable"></div>
+            <div class="sc-form hidden" id="scForm"></div>
+            <div class="sc-result-title" id="scLogTitle" style="margin-top:16px">决策与依据记录 <span class="muted" id="scLogCount" style="font-size:10px;font-weight:400"></span></div>
+            <div class="sc-log" id="scLog"></div>
+          </div>
         </section>
         <section class="panel section">
           <div class="section-head"><div class="section-heading"><div class="section-title">共振与纪律检查</div><div class="section-sub">把“选强、确认、反馈、收手”变成可复核的客观条件</div></div></div>
@@ -157,7 +186,7 @@ function renderCharts(){
   requestAnimationFrame(()=>{list.forEach(s=>{const got=seriesFor(s),el=$("chart-"+s.code);if(!got||!el)return;const c=echarts.init(el);c.setOption(klineOption(s,got));charts.push(c)})});updateChartFoot(list);
 }
 function updateChartFoot(list){const missing=list.filter(s=>!seriesFor(s)).length;$("chartFoot").textContent=detailError?`部分K线未加载：${detailError}。已优先展示内置数据；完整Pages部署会自动读取detail.json。`:missing?`正在按需读取 ${missing} 只股票的日K；排行与行业数据不受影响。`:`K线日期 ${DATA.kline_date||DATA.quote_date||"--"} · ${DATA.kline_live?"含当日实时bar":"收盘快照"} · 点击排行中的股票名可将其置于本行业矩阵首位。`}
-async function ensureDetail(list){if(detailPromise||!list.some(s=>!seriesFor(s)))return detailPromise;if(EMBEDDED_DATA){detailError="独立预览未内置该股票K线";detailPromise=Promise.resolve();setTimeout(renderCharts,0);return detailPromise}detailPromise=(async()=>{try{const r=await fetch("detail.json?_t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);DETAIL=await r.json();detailError=""}catch(e){detailError=e.message||"读取失败"}finally{renderCharts();renderDiscipline()}})();return detailPromise}
+async function ensureDetail(list){if(detailPromise||!list.some(s=>!seriesFor(s)))return detailPromise;if(EMBEDDED_DATA){detailError="独立预览未内置该股票K线";detailPromise=Promise.resolve();setTimeout(renderCharts,0);return detailPromise}detailPromise=(async()=>{try{const r=await fetch("detail.json?_t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);DETAIL=await r.json();detailError=""}catch(e){detailError=e.message||"读取失败"}finally{renderCharts();renderDiscipline();scResult=scEval();renderScreener()}})();return detailPromise}
 function rankedRows(){let rows=state.scope==="sector"?(currentSector()?.members||[]):state.scope==="watch"?stocks.filter(s=>state.watch.has(s.code)):stocks;if(state.excludeSpecial)rows=rows.filter(s=>!/ST/i.test(s.name)&&Number.isFinite(Number(s.pct20))&&s.pct20!==null);const q=state.query.trim().toLowerCase();if(q)rows=rows.filter(s=>[s.name,s.code,s.industry].some(x=>String(x||"").toLowerCase().includes(q)));return rows.filter(s=>Number.isFinite(Number(s[state.period]))&&s[state.period]!==null).sort((a,b)=>Number(b[state.period])-Number(a[state.period])).slice(0,60)}
 function renderRanking(){
   const rows=rankedRows(),period=state.period;$("rankSub").textContent=`${state.scope==="all"?"全市场":state.scope==="sector"?(currentSector()?.name||"当前行业"):"关注池"} · 按${PERIOD_NAMES[period]}涨幅降序 · 显示前60只`;
@@ -174,7 +203,86 @@ function renderDiscipline(){
   ];
   $("discipline").innerHTML=`<div class="discipline-block"><div class="block-title">当前行业客观条件</div>${conditions.map(c=>`<div class="condition"><span class="condition-icon ${c.ok?"ok":"wait"}">${c.ok?"✓":"·"}</span><span class="condition-text">${c.name}</span><span class="condition-value">${c.value}</span></div>`).join("")}</div><div class="discipline-block"><div class="block-title">四步交易纪律</div><div class="rules"><div class="rule"><div class="rule-num">01 / 选强</div><div class="rule-title">同线比较，不猜低位</div><div class="rule-text">先看行业是否共振，再比较行业内多周期强度与成交活跃度。</div></div><div class="rule"><div class="rule-num">02 / 确认</div><div class="rule-title">突破需要窗口配合</div><div class="rule-text">个股突破之外，仍需对照指数与板块；单挑走势不自动视为有效。</div></div><div class="rule"><div class="rule-num">03 / 反馈</div><div class="rule-title">先观察，再按反馈调整</div><div class="rule-text">不预设满仓，不因下跌盲目摊平；分段决策并记录依据。</div></div><div class="rule"><div class="rule-num">04 / 收手</div><div class="rule-title">本金与利润分开管理</div><div class="rule-text">预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。</div></div></div></div>`;
 }
-function renderAll(){const y=$("sectorList").scrollTop;renderKpis();renderSectors();renderHero();renderCharts();renderRanking();renderDiscipline();$("sectorList").scrollTop=y;saveWatch()}
+
+const SC_DEFAULT={use01:true,use02:true,use03:true,use04:true,minSector:60,minScore:60,minUpRatio:50,maxPct20:25,maxTurnover:20,maxPct:9.8};
+const SC_KEY="astock_leader_decisions_v1";
+let scCfg={...SC_DEFAULT},scStage=4,scResult=null,scFormCode="",scDecisions=[];
+function loadDecisions(){try{scDecisions=JSON.parse(localStorage.getItem(SC_KEY)||"[]");if(!Array.isArray(scDecisions))scDecisions=[]}catch(e){scDecisions=[]}}
+function saveDecisions(){try{localStorage.setItem(SC_KEY,JSON.stringify(scDecisions.slice(0,200)))}catch(e){}}
+function exitLevels(s){const got=seriesFor(s);if(!got)return null;const c=got.arr[3],h=got.arr[1],valid=[];for(let i=0;i<c.length;i++)if(c[i]!==null&&Number.isFinite(Number(c[i])))valid.push(i);if(!valid.length)return null;const idx=valid[valid.length-1],last5=valid.slice(-5).map(i=>Number(c[i])),ma5=last5.reduce((a,b)=>a+b,0)/last5.length,prior=valid.filter(i=>i<idx).slice(-20).map(i=>Number(h[i])).filter(Number.isFinite);return{ma5,platform:prior.length?Math.max(...prior):null}}
+function scEval(){
+  const marketMed=median(stocks.map(s=>s.pct));
+  const base=stocks.filter(s=>s.industry_key&&sectorMap.has(s.industry_key)&&!/ST/i.test(s.name)&&Number.isFinite(Number(s.pct20))&&s.pct20!==null);
+  const f1=scCfg.use01?base.filter(s=>{const sec=sectorMap.get(s.industry_key);return sec.score>=scCfg.minSector&&Number(sec.pct5)>0&&Number(sec.pct10)>0&&Number(s.score)>=scCfg.minScore&&Number(s.amount)>=Number(sec.amountMedian||0)&&Number(s.pct20)>0}):base.slice();
+  const f2=scCfg.use02?f1.filter(s=>{const sec=sectorMap.get(s.industry_key),br=breakoutInfo(s);return !!br?.hit&&Number(sec.pct)>0&&sec.upRatio>=scCfg.minUpRatio&&Number(marketMed)>0}):f1.slice();
+  const f3=scCfg.use03?f2.filter(s=>Number(s.pct)>=0&&Number(s.pct5)>0&&Number(s.pct10)>0&&Number(s.pct20)<=scCfg.maxPct20):f2.slice();
+  const f4=scCfg.use04?f3.filter(s=>Number(s.turnover)<=scCfg.maxTurnover&&Number(s.pct)<=scCfg.maxPct):f3.slice();
+  return{base,f1,f2,f3,f4,marketMed,detailReady:!!DETAIL?.d};
+}
+function scCards(){
+  const cards=[
+    {key:"01",use:"use01",title:"选强",quote:b("同线比较，不猜低位")+"先看行业是否共振，再比较行业内多周期强度与成交活跃度。",
+     conds:[["行业强度 ≥","minSector",""],["个股强度 ≥","minScore",""],["行业 5/10日 >0 且 个股成交额 ≥ 行业中位、20日 >0","",""] ]},
+    {key:"02",use:"use02",title:"确认",quote:b("突破需要窗口配合")+"个股突破之外，仍需对照指数与板块；单挑走势不自动视为有效。",
+     conds:[["行业内上涨占比 ≥","minUpRatio","%"],["20日平台突破且量比 ≥1.2、板块当日中位 >0、全市场中位 >0","",""] ]},
+    {key:"03",use:"use03",title:"反馈",quote:b("先观察，再按反馈调整")+"不预设满仓，不因下跌盲目摊平；分段决策并记录依据。",
+     conds:[["20日涨幅 ≤","maxPct20","%"],["当日 ≥0、5/10日 >0（反馈为正才继续）；入选后可记录决策依据","",""] ]},
+    {key:"04",use:"use04",title:"收手",quote:b("本金与利润分开管理")+"预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。",
+     conds:[["换手率 ≤","maxTurnover","%"],["当日涨幅 ≤","maxPct","%"],["自动给出 MA5 与20日平台高点作退出观察线；风险预算须手工预置","",""] ]}
+  ];
+  return cards.map(c=>`<div class="sc-card ${scCfg[c.use]?"active":""}"><div class="sc-head"><span class="sc-num">${c.key} / ${c.title}</span><label class="sc-switch"><input type="checkbox" data-use="${c.use}" ${scCfg[c.use]?"checked":""}>启用</label></div><div class="sc-quote">${c.quote}</div><div class="sc-conds">${c.conds.map(([label,cfg,unit])=>cfg?`<div class="sc-cond"><span>${label}</span><span><input type="number" step="0.1" data-cfg="${cfg}" value="${scCfg[cfg]}">${unit}</span></div>`:`<div class="sc-cond">${label}</div>`).join("")}</div></div>`).join("");
+}
+function b(t){return `<b>${t}</b>`;}
+function scFunnelHtml(r){
+  const items=[["0","候选池",r.base.length],["1","01 选强",r.f1.length],["2","02 确认",r.f2.length],["3","03 反馈",r.f3.length],["4","04 收手",r.f4.length]];
+  return items.map(([k,name,n])=>`<button data-stage="${k}" class="${String(scStage)===k?"active":""}">${name}<b>${n}</b></button>`).join("");
+}
+function scRows(r){return [r.base,r.f1,r.f2,r.f3,r.f4][scStage]||[]}
+function scSorter(a,b){return Number(b.score||0)-Number(a.score||0)||Number(b.amount||0)-Number(a.amount||0)}
+function renderScreener(){
+  if(!$("scSteps"))return;
+  if(!scResult)scResult=scEval();
+  const r=scResult,rows=scRows(r).slice().sort(scSorter);
+  $("scSteps").innerHTML=scCards();
+  $("scFunnel").innerHTML=scFunnelHtml(r);
+  $("scSummary").innerHTML=`全市场候选 ${r.base.length} → 四步全通过 <strong>${r.f4.length}</strong> 只`;
+  $("scNote").innerHTML=`<b>映射口径：</b>01 选强=行业强度≥${scCfg.minSector}且行业5/10日为正、个股强度≥${scCfg.minScore}、成交额≥行业中位、20日涨幅>0；02 确认=20日平台突破(收盘>前20日最高且量比≥1.2)+板块当日中位>0+上涨家数占比≥${scCfg.minUpRatio}%+全市场中位>0（<b>指数窗口以全市场中位涨幅代理，非指数点位</b>）；03 反馈=当日≥0、5/10日>0、20日涨幅≤${scCfg.maxPct20}%；04 收手=换手率≤${scCfg.maxTurnover}%、当日涨幅≤${scCfg.maxPct}%，并预置退出观察线。<b>03/04 含人工执行纪律</b>，工具只做客观条件过滤与依据记录，不代做仓位决策、不构成投资建议。`;
+  const stageName=["候选池","01 选强","02 确认","03 反馈","04 收手"][scStage];
+  $("scResultTitle").textContent=`${String(scStage)==="4"&&scCfg.use01&&scCfg.use02&&scCfg.use03&&scCfg.use04?"四步全通过":`通过 ${stageName}`}：${rows.length} 只`;
+  $("scResultSub").textContent=r.detailReady?"按量价强度分降序 · 点击股票名可带入同行业K线对比":"日K加载中，02 确认条件将在加载完成后自动重算";
+  $("scTable").innerHTML=rows.length?`<table class="sc-table"><thead><tr><th>#</th><th>股票</th><th>行业</th><th>当日</th><th>5日</th><th>10日</th><th>20日</th><th>强度分</th><th>成交额</th><th>换手</th><th>突破量比</th><th>退出观察线(MA5/平台高点)</th><th>操作</th></tr></thead><tbody>${rows.slice(0,200).map((s,i)=>{const br=breakoutInfo(s),ex=exitLevels(s);return`<tr><td class="rank-number ${i<3?"top":""}">${String(i+1).padStart(2,"0")}</td><td class="stock-cell"><button class="link-btn" data-focus="${esc(s.code)}">${esc(s.name)}</button> <span class="muted">${esc(s.code)}</span></td><td>${esc(s.industry)}</td><td class="${cls(s.pct)}">${pct(s.pct)}</td><td class="${cls(s.pct5)}">${pct(s.pct5)}</td><td class="${cls(s.pct10)}">${pct(s.pct10)}</td><td class="${cls(s.pct20)}">${pct(s.pct20)}</td><td><b>${s.score??"--"}</b></td><td>${amt(s.amount)}</td><td>${num(s.turnover)}%</td><td>${br?num(br.vr,2)+"×"+(br.hit?'<span class="badge red">突破</span>':""):"--"}</td><td>${ex?`MA5 ${num(ex.ma5)} / ${ex.platform?num(ex.platform):"--"}`:r.detailReady?"--":"加载中"}</td><td>${watchButton(s)} <button class="btn small" data-record="${esc(s.code)}">记录依据</button></td></tr>`}).join("")}</tbody></table>`+(rows.length>200?`<div class="empty">仅显示前 200 只，请收紧条件或逐层查看</div>`:""):`<div class="empty">${r.detailReady?"当前条件下没有符合条件的股票，可放宽阈值或切换观察层级":"日K加载中，请稍候自动重算"}</div>`;
+  renderScLog();
+}
+function renderScLog(){
+  if(!$("scLog"))return;
+  $("scLogCount").textContent=`${scDecisions.length} 条 · 存于本机浏览器`;
+  $("scLog").innerHTML=scDecisions.length?scDecisions.map((d,i)=>`<div class="sc-log-item"><div class="sc-log-top"><b>${esc(d.name)}</b><span class="muted">${esc(d.code)} · ${esc(d.industry||"")}</span><div class="sc-log-actions"><button class="btn small" data-del="${i}">删除</button></div></div><div class="sc-log-meta">记录 ${esc(d.time)} · 强度 ${esc(d.score)} · 当日 ${esc(d.pct)} · 20日 ${esc(d.pct20)}<br><b>退出条件：</b>${esc(d.exit)}<br><b>风险预算：</b>${esc(d.risk)}<br><b>条件快照：</b>${esc(d.snapshot)}${d.note?`<br><b>备注：</b>${esc(d.note)}`:""}</div></div>`).join(""):`<div class="empty">还没有记录。对入选股票点「记录依据」，预先写明退出条件与风险预算。</div>`;
+}
+function openScForm(code){
+  const s=stockByCode(code);if(!s)return;
+  scFormCode=code;const ex=exitLevels(s);
+  const defExit=ex?`收盘跌破 MA5 ${num(ex.ma5)}${ex.platform?` 或跌破20日平台高点 ${num(ex.platform)}`:""}，或量比回落至 1 以下`:"收盘跌破 MA5 或 20日平台高点，或量比回落至 1 以下";
+  $("scForm").classList.remove("hidden");
+  $("scForm").innerHTML=`<div class="sc-form-row"><b>${esc(s.name)} ${esc(s.code)}</b><span class="muted">${esc(s.industry)} · 强度 ${s.score??"--"} · 当日 ${pct(s.pct)} · 20日 ${pct(s.pct20)}</span></div><div class="sc-form-row"><label class="grow">退出条件（可改）<textarea rows="2" id="scExit" style="width:100%">${esc(defExit)}</textarea></label></div><div class="sc-form-row"><label class="grow">风险预算（必填，自行预置） <input id="scRisk" placeholder="例如：单票风险不超过总资金 1%，亏损触及即退出" style="width:100%"></label></div><div class="sc-form-row"><label class="grow">观察依据 / 备注 <input id="scNoteInput" placeholder="可选：记录行业共振与突破依据" style="width:100%"></label></div><div class="sc-form-row"><button class="btn primary small" data-sc-action="save">保存记录</button><button class="btn small" data-sc-action="cancel">取消</button><span class="muted" style="font-size:10px">记录仅保存在本机浏览器，不上传</span></div>`;
+  $("scRisk").focus();
+}
+function saveScForm(){
+  const s=stockByCode(scFormCode);if(!s)return;
+  const risk=($("scRisk")?.value||"").trim();if(!risk){$("scRisk").focus();return}
+  const d=new Date(),pad=n=>String(n).padStart(2,"0");
+  scDecisions.unshift({code:s.code,name:s.name,industry:s.industry,score:s.score,pct:pct(s.pct),pct20:pct(s.pct20),
+    time:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    exit:($("scExit")?.value||"").trim()||"未填写",risk,
+    snapshot:`行业强度≥${scCfg.minSector}/个股强度≥${scCfg.minScore}/上涨占比≥${scCfg.minUpRatio}%/20日≤${scCfg.maxPct20}%/换手≤${scCfg.maxTurnover}%/涨幅≤${scCfg.maxPct}%`,
+    note:($("scNoteInput")?.value||"").trim()});
+  saveDecisions();$("scForm").classList.add("hidden");renderScLog();
+}
+function exportScLog(){
+  const txt=JSON.stringify(scDecisions,null,2);
+  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(txt).then(()=>alert("已复制决策记录 JSON")).catch(()=>prompt("复制以下记录：",txt))}
+  else prompt("复制以下记录：",txt);
+}
+function renderAll(){const y=$("sectorList").scrollTop;renderKpis();renderSectors();renderHero();renderCharts();renderRanking();renderDiscipline();$("sectorList").scrollTop=y;saveWatch();renderScreener()}
 function selectSector(key,focus=""){if(!sectorMap.has(key))return;state.sectorKey=key;state.focusCode=focus;renderAll()}
 function focusStock(code){const s=stockByCode(code);if(!s||!sectorMap.has(s.industry_key))return;state.sectorKey=s.industry_key;state.focusCode=code;renderAll();$("chartSection").scrollIntoView({behavior:"smooth",block:"start"})}
 function bind(){
@@ -187,6 +295,16 @@ function bind(){
   $("chartCount").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.count=Number(b.dataset.count);$("chartCount").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderCharts()};
   $("specialFilter").onchange=e=>{state.excludeSpecial=e.target.checked;renderRanking()};$("stockSearch").oninput=e=>{state.query=e.target.value;renderRanking()};
   $("watchTop").onclick=()=>{state.scope="watch";$("scopeTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.scope==="watch"));renderRanking();$("rankingSection").scrollIntoView({behavior:"smooth"})};$("refreshBtn").onclick=()=>location.reload();
+  $("scSteps").onchange=e=>{const t=e.target;if(t.dataset.use&&t.dataset.use in scCfg){scCfg[t.dataset.use]=t.checked}else if(t.dataset.cfg){const v=Number(t.value);if(!Number.isFinite(v)){t.value=scCfg[t.dataset.cfg];return}scCfg[t.dataset.cfg]=Math.max(0,v)}scResult=scEval();renderScreener()};
+  $("scFunnel").onclick=e=>{const b=e.target.closest("[data-stage]");if(!b)return;scStage=b.dataset.stage;renderScreener()};
+  $("scRun").onclick=()=>{scResult=scEval();renderScreener()};
+  $("scReset").onclick=()=>{scCfg={...SC_DEFAULT};scStage=4;scResult=scEval();renderScreener()};
+  $("scTable").onclick=e=>{const r=e.target.closest("[data-record]");if(r)openScForm(r.dataset.record)};
+  $("scForm").onclick=e=>{const a=e.target.closest("[data-sc-action]");if(!a)return;if(a.dataset.scAction==="save")saveScForm();else $("scForm").classList.add("hidden")};
+  $("scLog").onclick=e=>{const d=e.target.closest("[data-del]");if(d){scDecisions.splice(Number(d.dataset.del),1);saveDecisions();renderScLog();return}const x=e.target.closest("[data-export]");if(x)exportScLog()};
+  $("scLogTitle").insertAdjacentHTML("beforeend",' <button class="btn small" data-export="1" style="margin-left:8px">导出记录</button>');
+  $("scLogTitle").onclick=e=>{if(e.target.closest("[data-export]"))exportScLog()};
+  loadDecisions();
   let timer;window.addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(()=>charts.forEach(c=>c.resize()),160)});
 }
 async function init(){loadWatch();saveWatch();bind();try{DATA=EMBEDDED_DATA||await(await fetch("data.json?_t="+Date.now(),{cache:"no-store"})).json();if(!DATA?.screen?.length)throw new Error("data.json 缺少 screen 行情数据");prepare();if(!sectors.length)throw new Error("当前数据缺少行业映射，请先运行完整刷新以生成 screen.industry");$("dataStamp").textContent=`数据日 ${DATA.kline_date||DATA.quote_date||"--"} · 生成 ${DATA.generated||"--"} · ${DATA.tier==="snapshot"?"快照档":"深度档"}`;const meta=DATA.industry_meta||{},warnings=[];if(meta.coverage)warnings.push(`行业映射 ${meta.coverage}% · ${meta.source||"申万一级行业"}`);if(DATA.warnings?.length)warnings.push(...DATA.warnings.slice(0,2));if(warnings.length){$("notice").textContent=warnings.join("；");$("notice").classList.remove("hidden")}$("loading").classList.add("hidden");$("content").classList.remove("hidden");renderAll()}catch(e){$("loading").classList.add("hidden");$("fatal").classList.remove("hidden");$("fatal").innerHTML=`<b>工作台暂时无法加载</b><br>${esc(e.message||e)}<br><br>请通过本地HTTP服务或GitHub Pages打开，不要直接双击HTML文件；并确保同目录存在最新 data.json。`}}
