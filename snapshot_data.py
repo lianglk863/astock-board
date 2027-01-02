@@ -33,6 +33,10 @@ try:
     import news_engine as ne
 except ImportError:
     ne = None
+try:
+    import index_data
+except ImportError:
+    index_data = None
 
 BJ_TZ = timezone(timedelta(hours=8))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -248,6 +252,21 @@ def build():
     screen_data = [{k: s.get(k) for k in screen_fields} for s in stocks]
 
     warnings = list(dd.WARNINGS) + _warnings_from_stats(stocks)
+    # 指数点位在快照档实时刷新（5 个轻量请求）；失败回退上一版并显式告警
+    try:
+        indices = index_data.build() if index_data else None
+    except Exception as e:
+        indices = None
+        warnings.append(f"真实指数点位获取失败（{type(e).__name__}: {e}），沿用上一版")
+    if indices and indices.get("items"):
+        warnings.extend(indices.get("warnings") or [])
+    else:
+        indices = prev.get("indices") or {
+            "source": "", "generated": "", "trade_date": "", "default": "sh000001",
+            "items": {}, "warnings": ["真实指数点位不可用，02 确认的指数窗口条件不通过"],
+        }
+        if not indices.get("items"):
+            warnings.append("真实指数点位不可用，02 确认的指数窗口条件不通过")
     data = {**prev}
     for k in INHERIT_BLOCKS:
         if k in prev:
@@ -265,6 +284,7 @@ def build():
             "newhigh": len(newhigh),
         },
         "heat": heat,
+        "indices": indices,
         "leaderboards": leaderboards,
         "limitup": limitup,
         "newhigh": newhigh,

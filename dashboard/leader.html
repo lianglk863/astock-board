@@ -23,7 +23,8 @@
 .screener-body{padding:16px 18px}.sc-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .sc-card{border:1px solid var(--line);background:#0e141c;border-radius:8px;padding:12px 13px}.sc-card.active{border-color:#5e5132;background:linear-gradient(160deg,rgba(232,189,102,.07),#0e141c)}
 .sc-head{display:flex;align-items:center;gap:8px}.sc-num{color:var(--accent);font-size:10px;font-weight:700}.sc-title{font-size:12px;font-weight:700}.sc-switch{margin-left:auto;color:var(--muted);font-size:10px;display:flex;align-items:center;gap:4px;cursor:pointer}.sc-switch input{accent-color:var(--accent)}
-.sc-quote{color:var(--muted);font-size:10px;line-height:1.55;margin:8px 0}.sc-quote b{display:block;color:#cbd4df;font-weight:650;margin-bottom:3px}.sc-conds{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#a9b6c6}.sc-cond{display:flex;align-items:center;justify-content:space-between;gap:6px}.sc-cond input[type=number]{width:62px;background:#0a0f16;border:1px solid var(--line);border-radius:5px;color:var(--text);padding:3px 5px;text-align:right;font-size:10px}.sc-hit{color:var(--accent);font-weight:650}
+.sc-quote{color:var(--muted);font-size:10px;line-height:1.55;margin:8px 0}.sc-quote b{display:block;color:#cbd4df;font-weight:650;margin-bottom:3px}.sc-conds{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#a9b6c6}.sc-cond{display:flex;align-items:center;justify-content:space-between;gap:6px}.sc-cond input[type=number]{width:62px;background:#0a0f16;border:1px solid var(--line);border-radius:5px;color:var(--text);padding:3px 5px;text-align:right;font-size:10px}
+.sc-cond select{max-width:186px;background:#0a0f16;border:1px solid var(--line);border-radius:5px;color:var(--text);padding:3px 5px;font-size:10px;outline:none}.sc-cond select:focus{border-color:var(--accent)}.sc-hit{color:var(--accent);font-weight:650}
 .sc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.sc-funnel{display:flex;gap:6px;flex-wrap:wrap}.sc-funnel button{border:1px solid var(--line);background:#0b1119;color:var(--muted);border-radius:6px;padding:6px 9px;font-size:11px}.sc-funnel button.active{border-color:var(--accent);color:var(--accent);background:rgba(232,189,102,.08)}.sc-funnel b{color:var(--text);margin-left:4px}
 .sc-summary{margin-left:auto;font-size:11px;color:var(--muted)}.sc-summary strong{color:var(--accent);font-size:14px}.sc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sc-note{color:var(--muted);font-size:10px;line-height:1.7;margin-top:10px;padding:9px 11px;border:1px solid #2a3545;border-radius:7px;background:#0c121a}.sc-note b{color:#cbd4df}
@@ -32,6 +33,30 @@
 .sc-form{border:1px solid #5e5132;background:#12161a;border-radius:8px;padding:12px;margin-top:10px;display:grid;gap:8px}.sc-form-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sc-form label{font-size:11px;color:var(--muted)}.sc-form input,.sc-form textarea{background:#0a0f16;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px 9px;font-size:11px}.sc-form input:focus,.sc-form textarea:focus{outline:none;border-color:var(--accent)}.sc-form .grow{flex:1;min-width:180px}
 @media(max-width:1100px){.sc-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.sc-steps{grid-template-columns:1fr}.sc-log{grid-template-columns:1fr}}
+
+.sc-idx-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 4px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#0d131c}
+.sc-idx-label{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.04em;margin-right:2px}
+.sc-idx-item{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #243041;border-radius:6px;background:#10161f;font-size:10px;color:var(--soft);white-space:nowrap}
+.sc-idx-item.selected{border-color:#e8bd6688;background:#e8bd6614}
+.sc-idx-item b{color:var(--text);font-weight:650}
+.sc-idx-item .ma{color:var(--muted);font-size:9px}
+.sc-idx-ok{color:#27c58a;font-weight:700}
+.sc-idx-no{color:#8b9aad;font-weight:700}
+.sc-compare-mask{position:fixed;inset:0;z-index:90;background:rgba(3,6,10,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px}
+.sc-compare-mask.hidden{display:none}
+.sc-compare-modal{width:min(1120px,100%);max-height:92vh;overflow:auto;border:1px solid #354256;border-radius:12px;background:#0d131c;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.sc-compare-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:#111923;border-bottom:1px solid var(--line)}
+.sc-compare-head h3{font-size:14px;font-weight:700;margin:0;color:var(--text)}
+.sc-compare-head .sub{font-size:10px;color:var(--muted);margin-top:3px}
+.sc-compare-body{padding:14px 18px 20px}
+.sc-compare-note{padding:8px 11px;border:1px solid #243041;border-radius:8px;background:#10161f;font-size:11px;color:var(--soft);line-height:1.6;margin-bottom:12px}
+.sc-compare-rel{height:290px;border:1px solid var(--line);border-radius:8px;background:#10161f;margin-bottom:12px}
+.sc-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.sc-compare-card{border:1px solid var(--line);border-radius:8px;background:#10161f;padding:8px 10px}
+.sc-compare-card .cc-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;margin-bottom:4px}
+.sc-compare-card .cc-head b{color:var(--text)}
+.sc-compare-card .cc-chart{height:168px}
+.sc-compare-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -95,6 +120,7 @@
           </div>
           <div class="screener-body">
             <div class="sc-steps" id="scSteps"></div>
+            <div class="sc-idx-bar" id="scIdxBar"></div>
             <div class="sc-bar"><div class="sc-funnel" id="scFunnel"></div><div class="sc-summary" id="scSummary"></div></div>
             <div class="sc-note" id="scNote"></div>
             <div class="sc-result-head"><div class="sc-result-title" id="scResultTitle"></div><span class="muted" id="scResultSub" style="font-size:10px"></span></div>
@@ -109,7 +135,17 @@
           <div class="discipline-grid" id="discipline"></div>
           <div class="method"><b>口径说明：</b>5/10/20日涨幅 = 最新收盘 ÷ N个交易日前收盘 − 1。<b>量价强度分</b> = 行业内当日30% + 5日25% + 10日20% + 成交额15% + 换手率10%的分位排名；<b>板块强度</b> = 行业中位当日30% + 5日25% + 10日20% + 上涨家数占比15% + 成交额10%的跨行业分位排名。分数只用于横向排序，不代表预期收益。</div>
         </section>
-      </main>
+      
+<div class="sc-compare-mask hidden" id="scCompareMask">
+  <div class="sc-compare-modal" id="scCompareModal" role="dialog" aria-modal="true">
+    <div class="sc-compare-head">
+      <div><h3 id="scCompareTitle">同行业K线对比</h3><div class="sub" id="scCompareSub"></div></div>
+      <button class="btn small" id="scCompareClose">关闭</button>
+    </div>
+    <div class="sc-compare-body" id="scCompareBody"></div>
+  </div>
+</div>
+</main>
     </div>
   </div>
 </div>
@@ -176,7 +212,8 @@ function chartStocks(){const sec=currentSector();if(!sec)return[];const list=sec
 function movingAvg(values,n){let out=[],sum=0,count=0;for(let i=0;i<values.length;i++){const v=Number(values[i]);if(values[i]!==null&&Number.isFinite(v)){sum+=v;count++}if(i>=n){const old=Number(values[i-n]);if(values[i-n]!==null&&Number.isFinite(old)){sum-=old;count--}}out.push(i>=n-1&&count===n?+(sum/n).toFixed(3):null)}return out}
 function breakoutInfo(s){const got=seriesFor(s);if(!got)return null;const [o,h,l,c,v]=got.arr,valid=[];for(let i=0;i<c.length;i++)if(c[i]!==null&&Number.isFinite(Number(c[i])))valid.push(i);if(valid.length<21)return null;const idx=valid[valid.length-1],prior=valid.filter(i=>i<idx).slice(-20),ph=prior.map(i=>Number(h[i])).filter(Number.isFinite),vols=prior.slice(-5).map(i=>Number(v[i])).filter(Number.isFinite);if(ph.length<10||!vols.length)return null;const vr=Number(v[idx])/(vols.reduce((a,b)=>a+b,0)/vols.length);return{hit:Number(c[idx])>Math.max(...ph)&&vr>=1.2,priceHit:Number(c[idx])>Math.max(...ph),vr}}
 function klineOption(s,got){const [o,h,l,c,v]=got.arr,dates=got.dates||[],ohlc=c.map((_,i)=>c[i]===null?null:[o[i],c[i],l[i],h[i]]);return{animation:false,backgroundColor:"transparent",textStyle:{fontFamily:"Inter,Microsoft YaHei,sans-serif"},tooltip:{trigger:"axis",axisPointer:{type:"cross"},backgroundColor:"#111923",borderColor:"#354256",textStyle:{color:"#edf2f7",fontSize:11},formatter:p=>{const a=Array.isArray(p)?p[0]:p,i=a?.dataIndex??0;return`${dates[i]||""}<br>开 ${num(o[i])}　高 ${num(h[i])}<br>低 ${num(l[i])}　收 ${num(c[i])}<br>量 ${num(v[i],0)} 万股`}},axisPointer:{link:[{xAxisIndex:"all"}]},grid:[{left:8,right:10,top:22,height:104,containLabel:false},{left:8,right:10,top:143,height:35}],xAxis:[{type:"category",data:dates,axisLine:{lineStyle:{color:"#283446"}},axisLabel:{show:false},axisTick:{show:false},splitLine:{show:false}},{type:"category",gridIndex:1,data:dates,axisLine:{lineStyle:{color:"#283446"}},axisLabel:{show:false},axisTick:{show:false}}],yAxis:[{scale:true,axisLabel:{show:false},axisLine:{show:false},axisTick:{show:false},splitLine:{show:true,lineStyle:{color:"#1b2633",type:"dashed"}}},{gridIndex:1,axisLabel:{show:false},axisLine:{show:false},axisTick:{show:false},splitLine:{show:false}}],series:[{name:"日K",type:"candlestick",data:ohlc,itemStyle:{color:"#ef5c63",color0:"#21b982",borderColor:"#ef5c63",borderColor0:"#21b982"},barWidth:"62%"},{name:"MA5",type:"line",data:movingAvg(c,5),showSymbol:false,smooth:false,lineStyle:{width:1,color:"#e8bd66"},itemStyle:{color:"#e8bd66"}},{name:"MA10",type:"line",data:movingAvg(c,10),showSymbol:false,lineStyle:{width:1,color:"#72a5ff"},itemStyle:{color:"#72a5ff"}},{name:"MA20",type:"line",data:movingAvg(c,20),showSymbol:false,lineStyle:{width:1,color:"#b68cff"},itemStyle:{color:"#b68cff"}},{name:"成交量",type:"bar",xAxisIndex:1,yAxisIndex:1,data:v.map((x,i)=>({value:x,itemStyle:{color:Number(c[i])>=Number(o[i])?"#b74850":"#218d68"}})),barWidth:"62%"}]}}
-function relativeOption(list){const dates=currentSector()?((seriesFor(list[0])||{}).dates||[]):[];const series=list.map((s,i)=>{const got=seriesFor(s);if(!got)return null;const c=got.arr[3],base=c.find(x=>x!==null&&Number(x)>0);return{name:s.name,type:"line",showSymbol:false,connectNulls:false,data:c.map(x=>x===null||!base?null:+(Number(x)/Number(base)*100).toFixed(2)),lineStyle:{width:s.code===currentSector().leader.code?2.4:1.35,color:COLORS[i%COLORS.length]},itemStyle:{color:COLORS[i%COLORS.length]},emphasis:{focus:"series"}}}).filter(Boolean);return{animation:false,backgroundColor:"transparent",color:COLORS,tooltip:{trigger:"axis",backgroundColor:"#111923",borderColor:"#354256",textStyle:{color:"#edf2f7"},valueFormatter:v=>Number(v).toFixed(2)},legend:{type:"scroll",top:0,textStyle:{color:"#9eacbd",fontSize:11},pageTextStyle:{color:"#9eacbd"}},grid:{left:46,right:20,top:48,bottom:34},xAxis:{type:"category",data:dates,axisLabel:{color:"#75859a",fontSize:10},axisLine:{lineStyle:{color:"#2a3747"}}},yAxis:{type:"value",name:"区间首日 = 100",nameTextStyle:{color:"#75859a",fontSize:10},scale:true,axisLabel:{color:"#75859a",fontSize:10},splitLine:{lineStyle:{color:"#202c3a",type:"dashed"}}},series}}
+function relativeOption(list){return relativeOptionOf(list,currentSector()?((seriesFor(list[0])||{}).dates||[]):[],currentSector()?.leader?.code)}
+function relativeOptionOf(list,dates,focusCode){const series=list.map((s,i)=>{const got=seriesFor(s);if(!got)return null;const c=got.arr[3],base=c.find(x=>x!==null&&Number(x)>0);return{name:s.name,type:"line",showSymbol:false,connectNulls:false,data:c.map(x=>x===null||!base?null:+(Number(x)/Number(base)*100).toFixed(2)),lineStyle:{width:s.code===currentSector().leader.code?2.4:1.35,color:COLORS[i%COLORS.length]},itemStyle:{color:COLORS[i%COLORS.length]},emphasis:{focus:"series"}}}).filter(Boolean);return{animation:false,backgroundColor:"transparent",color:COLORS,tooltip:{trigger:"axis",backgroundColor:"#111923",borderColor:"#354256",textStyle:{color:"#edf2f7"},valueFormatter:v=>Number(v).toFixed(2)},legend:{type:"scroll",top:0,textStyle:{color:"#9eacbd",fontSize:11},pageTextStyle:{color:"#9eacbd"}},grid:{left:46,right:20,top:48,bottom:34},xAxis:{type:"category",data:dates,axisLabel:{color:"#75859a",fontSize:10},axisLine:{lineStyle:{color:"#2a3747"}}},yAxis:{type:"value",name:"区间首日 = 100",nameTextStyle:{color:"#75859a",fontSize:10},scale:true,axisLabel:{color:"#75859a",fontSize:10},splitLine:{lineStyle:{color:"#202c3a",type:"dashed"}}},series}}
 function disposeCharts(){charts.forEach(c=>{try{c.dispose()}catch(e){}});charts=[]}
 function renderCharts(){
   disposeCharts();const list=chartStocks();if(!list.length){$("chartArea").innerHTML="<div class='empty'>暂无可比较股票</div>";return}
@@ -196,7 +233,7 @@ function renderDiscipline(){
   const sec=currentSector();if(!sec){$("discipline").innerHTML="";return}const l=sec.leader,br=breakoutInfo(l),marketMed=median(stocks.map(s=>s.pct));
   const conditions=[
     {name:"板块多周期动量",ok:Number(sec.pct5)>0&&Number(sec.pct10)>0,value:`5日 ${pct(sec.pct5)} / 10日 ${pct(sec.pct10)}`},
-    {name:"市场广度配合",ok:Number(marketMed)>0,value:`全市场中位 ${pct(marketMed)}`},
+    {name:"指数窗口配合",ok:indexWindowOk(),value:`${esc(scIndex()?.name||"指数数据缺失")} ${num(scIndex()?.close)} · MA5 ${num(scIndex()?.ma5)} / MA20 ${num(scIndex()?.ma20)}（全市场中位 ${pct(marketMed)} 仅参考）`},
     {name:"龙头多周期为正",ok:Number(l.pct5)>0&&Number(l.pct10)>0,value:`${esc(l.name)} ${pct(l.pct5)} / ${pct(l.pct10)}`},
     {name:"龙头成交活跃度",ok:Number(l.amount)>=Number(sec.amountMedian),value:`${amt(l.amount)} / 行业中位 ${amt(sec.amountMedian)}`},
     {name:"20日平台突破与量能",ok:!!br?.hit,value:br?`${br.priceHit?"价格突破":"价格未突破"} · 量比 ${num(br.vr,2)}×`:"K线待加载"}
@@ -204,33 +241,36 @@ function renderDiscipline(){
   $("discipline").innerHTML=`<div class="discipline-block"><div class="block-title">当前行业客观条件</div>${conditions.map(c=>`<div class="condition"><span class="condition-icon ${c.ok?"ok":"wait"}">${c.ok?"✓":"·"}</span><span class="condition-text">${c.name}</span><span class="condition-value">${c.value}</span></div>`).join("")}</div><div class="discipline-block"><div class="block-title">四步交易纪律</div><div class="rules"><div class="rule"><div class="rule-num">01 / 选强</div><div class="rule-title">同线比较，不猜低位</div><div class="rule-text">先看行业是否共振，再比较行业内多周期强度与成交活跃度。</div></div><div class="rule"><div class="rule-num">02 / 确认</div><div class="rule-title">突破需要窗口配合</div><div class="rule-text">个股突破之外，仍需对照指数与板块；单挑走势不自动视为有效。</div></div><div class="rule"><div class="rule-num">03 / 反馈</div><div class="rule-title">先观察，再按反馈调整</div><div class="rule-text">不预设满仓，不因下跌盲目摊平；分段决策并记录依据。</div></div><div class="rule"><div class="rule-num">04 / 收手</div><div class="rule-title">本金与利润分开管理</div><div class="rule-text">预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。</div></div></div></div>`;
 }
 
-const SC_DEFAULT={use01:true,use02:true,use03:true,use04:true,minSector:60,minScore:60,minUpRatio:50,maxPct20:25,maxTurnover:20,maxPct:9.8};
+const SC_DEFAULT={use01:true,use02:true,use03:true,use04:true,minSector:60,minScore:60,minUpRatio:50,maxPct20:25,maxTurnover:20,maxPct:9.8,idxSymbol:"sh000001",idxMinPct:0};
 const SC_KEY="astock_leader_decisions_v1";
 let scCfg={...SC_DEFAULT},scStage=4,scResult=null,scFormCode="",scDecisions=[];
 function loadDecisions(){try{scDecisions=JSON.parse(localStorage.getItem(SC_KEY)||"[]");if(!Array.isArray(scDecisions))scDecisions=[]}catch(e){scDecisions=[]}}
 function saveDecisions(){try{localStorage.setItem(SC_KEY,JSON.stringify(scDecisions.slice(0,200)))}catch(e){}}
 function exitLevels(s){const got=seriesFor(s);if(!got)return null;const c=got.arr[3],h=got.arr[1],valid=[];for(let i=0;i<c.length;i++)if(c[i]!==null&&Number.isFinite(Number(c[i])))valid.push(i);if(!valid.length)return null;const idx=valid[valid.length-1],last5=valid.slice(-5).map(i=>Number(c[i])),ma5=last5.reduce((a,b)=>a+b,0)/last5.length,prior=valid.filter(i=>i<idx).slice(-20).map(i=>Number(h[i])).filter(Number.isFinite);return{ma5,platform:prior.length?Math.max(...prior):null}}
+
+function scIndex(){const items=DATA?.indices?.items||{};const sym=scCfg.idxSymbol||DATA?.indices?.default||"sh000001";return items[sym]||null}
+function indexWindowOk(){const idx=scIndex();return !!(idx&&idx.above_ma5&&idx.above_ma20&&Number.isFinite(Number(idx.pct))&&Number(idx.pct)>=Number(scCfg.idxMinPct))}
 function scEval(){
-  const marketMed=median(stocks.map(s=>s.pct));
+  const marketMed=median(stocks.map(s=>s.pct)),idx=scIndex(),indexOk=indexWindowOk();
   const base=stocks.filter(s=>s.industry_key&&sectorMap.has(s.industry_key)&&!/ST/i.test(s.name)&&Number.isFinite(Number(s.pct20))&&s.pct20!==null);
   const f1=scCfg.use01?base.filter(s=>{const sec=sectorMap.get(s.industry_key);return sec.score>=scCfg.minSector&&Number(sec.pct5)>0&&Number(sec.pct10)>0&&Number(s.score)>=scCfg.minScore&&Number(s.amount)>=Number(sec.amountMedian||0)&&Number(s.pct20)>0}):base.slice();
-  const f2=scCfg.use02?f1.filter(s=>{const sec=sectorMap.get(s.industry_key),br=breakoutInfo(s);return !!br?.hit&&Number(sec.pct)>0&&sec.upRatio>=scCfg.minUpRatio&&Number(marketMed)>0}):f1.slice();
+  const f2=scCfg.use02?f1.filter(s=>{const sec=sectorMap.get(s.industry_key),br=breakoutInfo(s);return !!br?.hit&&Number(sec.pct)>0&&sec.upRatio>=scCfg.minUpRatio&&indexOk}):f1.slice();
   const f3=scCfg.use03?f2.filter(s=>Number(s.pct)>=0&&Number(s.pct5)>0&&Number(s.pct10)>0&&Number(s.pct20)<=scCfg.maxPct20):f2.slice();
   const f4=scCfg.use04?f3.filter(s=>Number(s.turnover)<=scCfg.maxTurnover&&Number(s.pct)<=scCfg.maxPct):f3.slice();
-  return{base,f1,f2,f3,f4,marketMed,detailReady:!!DETAIL?.d};
+  return{base,f1,f2,f3,f4,marketMed,idx,indexOk,detailReady:!!DETAIL?.d};
 }
 function scCards(){
   const cards=[
     {key:"01",use:"use01",title:"选强",quote:b("同线比较，不猜低位")+"先看行业是否共振，再比较行业内多周期强度与成交活跃度。",
      conds:[["行业强度 ≥","minSector",""],["个股强度 ≥","minScore",""],["行业 5/10日 >0 且 个股成交额 ≥ 行业中位、20日 >0","",""] ]},
     {key:"02",use:"use02",title:"确认",quote:b("突破需要窗口配合")+"个股突破之外，仍需对照指数与板块；单挑走势不自动视为有效。",
-     conds:[["行业内上涨占比 ≥","minUpRatio","%"],["20日平台突破且量比 ≥1.2、板块当日中位 >0、全市场中位 >0","",""] ]},
+     conds:[["行业内上涨占比 ≥","minUpRatio","%"],["指数当日涨幅 ≥","idxMinPct","%"],["参考指数",'__IDX_SELECT__',""],["20日平台突破且量比 ≥1.2、板块当日中位 >0、<b>真实指数收盘点位 > MA5 且 > MA20</b>","",""] ]},
     {key:"03",use:"use03",title:"反馈",quote:b("先观察，再按反馈调整")+"不预设满仓，不因下跌盲目摊平；分段决策并记录依据。",
      conds:[["20日涨幅 ≤","maxPct20","%"],["当日 ≥0、5/10日 >0（反馈为正才继续）；入选后可记录决策依据","",""] ]},
     {key:"04",use:"use04",title:"收手",quote:b("本金与利润分开管理")+"预先写明退出条件与风险预算，避免一次失误侵蚀全部成果。",
      conds:[["换手率 ≤","maxTurnover","%"],["当日涨幅 ≤","maxPct","%"],["自动给出 MA5 与20日平台高点作退出观察线；风险预算须手工预置","",""] ]}
   ];
-  return cards.map(c=>`<div class="sc-card ${scCfg[c.use]?"active":""}"><div class="sc-head"><span class="sc-num">${c.key} / ${c.title}</span><label class="sc-switch"><input type="checkbox" data-use="${c.use}" ${scCfg[c.use]?"checked":""}>启用</label></div><div class="sc-quote">${c.quote}</div><div class="sc-conds">${c.conds.map(([label,cfg,unit])=>cfg?`<div class="sc-cond"><span>${label}</span><span><input type="number" step="0.1" data-cfg="${cfg}" value="${scCfg[cfg]}">${unit}</span></div>`:`<div class="sc-cond">${label}</div>`).join("")}</div></div>`).join("");
+  return cards.map(c=>`<div class="sc-card ${scCfg[c.use]?"active":""}"><div class="sc-head"><span class="sc-num">${c.key} / ${c.title}</span><label class="sc-switch"><input type="checkbox" data-use="${c.use}" ${scCfg[c.use]?"checked":""}>启用</label></div><div class="sc-quote">${c.quote}</div><div class="sc-conds">${c.conds.map(([label,cfg,unit])=>cfg==='__IDX_SELECT__'?`<div class="sc-cond"><span>${label}</span><span><select data-cfg="idxSymbol">${Object.entries(DATA?.indices?.items||{}).map(([k,v])=>`<option value="${esc(k)}" ${scCfg.idxSymbol===k?'selected':''}>${esc(v.name)} ${esc(k)}</option>`).join('')}</select></span></div>`:cfg?`<div class="sc-cond"><span>${label}</span><span><input type="number" step="0.1" data-cfg="${cfg}" value="${scCfg[cfg]}">${unit}</span></div>`:`<div class="sc-cond">${label}</div>`).join("")}</div></div>`).join("");
 }
 function b(t){return `<b>${t}</b>`;}
 function scFunnelHtml(r){
@@ -246,17 +286,39 @@ function renderScreener(){
   $("scSteps").innerHTML=scCards();
   $("scFunnel").innerHTML=scFunnelHtml(r);
   $("scSummary").innerHTML=`全市场候选 ${r.base.length} → 四步全通过 <strong>${r.f4.length}</strong> 只`;
-  $("scNote").innerHTML=`<b>映射口径：</b>01 选强=行业强度≥${scCfg.minSector}且行业5/10日为正、个股强度≥${scCfg.minScore}、成交额≥行业中位、20日涨幅>0；02 确认=20日平台突破(收盘>前20日最高且量比≥1.2)+板块当日中位>0+上涨家数占比≥${scCfg.minUpRatio}%+全市场中位>0（<b>指数窗口以全市场中位涨幅代理，非指数点位</b>）；03 反馈=当日≥0、5/10日>0、20日涨幅≤${scCfg.maxPct20}%；04 收手=换手率≤${scCfg.maxTurnover}%、当日涨幅≤${scCfg.maxPct}%，并预置退出观察线。<b>03/04 含人工执行纪律</b>，工具只做客观条件过滤与依据记录，不代做仓位决策、不构成投资建议。`;
+  const idxItems=Object.entries(DATA?.indices?.items||{});
+  $("scIdxBar").innerHTML=`<span class="sc-idx-label">真实指数点位窗口（${esc(DATA?.indices?.trade_date||"--")} · ${esc(DATA?.indices?.source||"新浪财经")}）</span>`+(idxItems.length?idxItems.map(([k,v])=>`<span class="sc-idx-item ${scCfg.idxSymbol===k?"selected":""}" data-idx="${esc(k)}"><b>${esc(v.name)}</b> ${num(v.close)} <span class="${cls(v.pct)}">${pct(v.pct)}</span> <span class="ma">MA5 ${num(v.ma5)} / MA20 ${num(v.ma20)}</span> <span class="${v.window_ok?"sc-idx-ok":"sc-idx-no"}">${v.window_ok?"✓ 窗口开":"· 未站上"}</span></span>`).join(""):`<span class="sc-idx-no">真实指数数据不可用，02 确认条件不通过（不以全市场中位替代）</span>`);
+  $("scNote").innerHTML=`<b>映射口径：</b>01 选强=行业强度≥${scCfg.minSector}且行业5/10日为正、个股强度≥${scCfg.minScore}、成交额≥行业中位、20日涨幅>0；02 确认=20日平台突破(收盘>前20日最高且量比≥1.2)+板块当日中位>0+上涨家数占比≥${scCfg.minUpRatio}%+<b>真实指数点位窗口</b>（${esc(r.idx?.name||"所选指数不可用")}收盘 ${num(r.idx?.close)} 站上 MA5 ${num(r.idx?.ma5)} 与 MA20 ${num(r.idx?.ma20)}，且当日涨幅≥${scCfg.idxMinPct}%，当前${r.indexOk?"满足":"不满足"}）；03 反馈=当日≥0、5/10日>0、20日涨幅≤${scCfg.maxPct20}%；04 收手=换手率≤${scCfg.maxTurnover}%、当日涨幅≤${scCfg.maxPct}%，并预置退出观察线。<b>03/04 含人工执行纪律</b>，工具只做客观条件过滤与依据记录，不代做仓位决策、不构成投资建议。`;
   const stageName=["候选池","01 选强","02 确认","03 反馈","04 收手"][scStage];
   $("scResultTitle").textContent=`${String(scStage)==="4"&&scCfg.use01&&scCfg.use02&&scCfg.use03&&scCfg.use04?"四步全通过":`通过 ${stageName}`}：${rows.length} 只`;
-  $("scResultSub").textContent=r.detailReady?"按量价强度分降序 · 点击股票名可带入同行业K线对比":"日K加载中，02 确认条件将在加载完成后自动重算";
-  $("scTable").innerHTML=rows.length?`<table class="sc-table"><thead><tr><th>#</th><th>股票</th><th>行业</th><th>当日</th><th>5日</th><th>10日</th><th>20日</th><th>强度分</th><th>成交额</th><th>换手</th><th>突破量比</th><th>退出观察线(MA5/平台高点)</th><th>操作</th></tr></thead><tbody>${rows.slice(0,200).map((s,i)=>{const br=breakoutInfo(s),ex=exitLevels(s);return`<tr><td class="rank-number ${i<3?"top":""}">${String(i+1).padStart(2,"0")}</td><td class="stock-cell"><button class="link-btn" data-focus="${esc(s.code)}">${esc(s.name)}</button> <span class="muted">${esc(s.code)}</span></td><td>${esc(s.industry)}</td><td class="${cls(s.pct)}">${pct(s.pct)}</td><td class="${cls(s.pct5)}">${pct(s.pct5)}</td><td class="${cls(s.pct10)}">${pct(s.pct10)}</td><td class="${cls(s.pct20)}">${pct(s.pct20)}</td><td><b>${s.score??"--"}</b></td><td>${amt(s.amount)}</td><td>${num(s.turnover)}%</td><td>${br?num(br.vr,2)+"×"+(br.hit?'<span class="badge red">突破</span>':""):"--"}</td><td>${ex?`${num(ex.ma5)} / ${ex.platform?num(ex.platform):"--"}`:r.detailReady?"--":"加载中"}</td><td>${watchButton(s)} <button class="btn small" data-record="${esc(s.code)}">记录依据</button></td></tr>`}).join("")}</tbody></table>`+(rows.length>200?`<div class="empty">仅显示前 200 只，请收紧条件或逐层查看</div>`:""):`<div class="empty">${r.detailReady?"当前条件下没有符合条件的股票，可放宽阈值或切换观察层级":"日K加载中，请稍候自动重算"}</div>`;
+  $("scResultSub").textContent=r.detailReady?"按量价强度分降序 · 点「同行K线」直接对比同行业走势":"日K加载中，02 确认条件将在加载完成后自动重算";
+  $("scTable").innerHTML=rows.length?`<table class="sc-table"><thead><tr><th>#</th><th>股票</th><th>行业</th><th>当日</th><th>5日</th><th>10日</th><th>20日</th><th>强度分</th><th>成交额</th><th>换手</th><th>突破量比</th><th>退出观察线(MA5/平台高点)</th><th>操作</th></tr></thead><tbody>${rows.slice(0,200).map((s,i)=>{const br=breakoutInfo(s),ex=exitLevels(s);return`<tr><td class="rank-number ${i<3?"top":""}">${String(i+1).padStart(2,"0")}</td><td class="stock-cell"><button class="link-btn" data-focus="${esc(s.code)}">${esc(s.name)}</button> <span class="muted">${esc(s.code)}</span></td><td>${esc(s.industry)}</td><td class="${cls(s.pct)}">${pct(s.pct)}</td><td class="${cls(s.pct5)}">${pct(s.pct5)}</td><td class="${cls(s.pct10)}">${pct(s.pct10)}</td><td class="${cls(s.pct20)}">${pct(s.pct20)}</td><td><b>${s.score??"--"}</b></td><td>${amt(s.amount)}</td><td>${num(s.turnover)}%</td><td>${br?num(br.vr,2)+"×"+(br.hit?'<span class="badge red">突破</span>':""):"--"}</td><td>${ex?`${num(ex.ma5)} / ${ex.platform?num(ex.platform):"--"}`:r.detailReady?"--":"加载中"}</td><td>${watchButton(s)} <button class="btn small" data-compare="${esc(s.code)}">同行K线</button> <button class="btn small" data-record="${esc(s.code)}">记录依据</button></td></tr>`}).join("")}</tbody></table>`+(rows.length>200?`<div class="empty">仅显示前 200 只，请收紧条件或逐层查看</div>`:""):`<div class="empty">${r.detailReady?"当前条件下没有符合条件的股票，可放宽阈值或切换观察层级":"日K加载中，请稍候自动重算"}</div>`;
   renderScLog();
 }
 function renderScLog(){
   if(!$("scLog"))return;
   $("scLogCount").textContent=`${scDecisions.length} 条 · 存于本机浏览器`;
   $("scLog").innerHTML=scDecisions.length?scDecisions.map((d,i)=>`<div class="sc-log-item"><div class="sc-log-top"><b>${esc(d.name)}</b><span class="muted">${esc(d.code)} · ${esc(d.industry||"")}</span><div class="sc-log-actions"><button class="btn small" data-del="${i}">删除</button></div></div><div class="sc-log-meta">记录 ${esc(d.time)} · 强度 ${esc(d.score)} · 当日 ${esc(d.pct)} · 20日 ${esc(d.pct20)}<br><b>退出条件：</b>${esc(d.exit)}<br><b>风险预算：</b>${esc(d.risk)}<br><b>条件快照：</b>${esc(d.snapshot)}${d.note?`<br><b>备注：</b>${esc(d.note)}`:""}</div></div>`).join(""):`<div class="empty">还没有记录。对入选股票点「记录依据」，预先写明退出条件与风险预算。</div>`;
+}
+let scCompareCharts=[];
+function disposeScCompare(){scCompareCharts.forEach(c=>{try{c.dispose()}catch(e){}});scCompareCharts=[]}
+function closeScCompare(){$("scCompareMask").classList.add("hidden");disposeScCompare()}
+function openScCompare(code){
+  const s=stockByCode(code);if(!s)return;
+  const sec=sectorMap.get(s.industry_key);
+  const pool=sec?[s,...sec.byScore.filter(x=>x.code!==s.code).slice(0,5)]:[s];
+  const dates=(seriesFor(pool[0])||{}).dates||[];
+  const idx=scIndex();
+  $("scCompareTitle").textContent=`同行业K线对比 · ${s.name}（${s.code}）· ${s.industry||"未分类"}`;
+  $("scCompareSub").textContent=`数据日 ${DATA?.kline_date||DATA?.quote_date||"--"} · 板块强度 ${sec?.score??"--"} · 指数窗口 ${idx?`${idx.name} ${num(idx.close)}（${pct(idx.pct)}）${indexWindowOk()?"✓":"·"}`: "不可用"}`;
+  $("scCompareBody").innerHTML=`<div class="sc-compare-note"><b>对比口径：</b>上方为同行业强度前 6 只（含本股）的归一化相对走势，区间首日 = 100；下方为本股与同行业前 3 只的独立日K（MA5 金 / MA10 蓝 / MA20 紫）。仅为客观量价对比，不构成投资建议。</div><div class="sc-compare-rel" id="scCompareRel"></div><div class="sc-compare-grid" id="scCompareGrid"></div><div class="sc-compare-foot"><button class="btn small" id="scCompareFocus">在主矩阵中聚焦本股</button></div>`;
+  $("scCompareMask").classList.remove("hidden");
+  if(window.echarts&&dates.length){
+    const rel=echarts.init($("scCompareRel"));rel.setOption(relativeOptionOf(pool,dates,s.code));scCompareCharts.push(rel);
+    $("scCompareGrid").innerHTML=pool.slice(0,4).map((x,i)=>`<div class="sc-compare-card"><div class="cc-head"><b>${esc(x.name)} <span class="muted">${esc(x.code)}</span></b><span class="${cls(x.pct)}">${pct(x.pct)} · 强度 ${x.score??"--"}</span></div><div class="cc-chart" id="scCompareK${i}"></div></div>`).join("");
+    pool.slice(0,4).forEach((x,i)=>{const got=seriesFor(x);if(!got)return;const c=echarts.init($("scCompareK"+i));c.setOption(klineOption(x,got));scCompareCharts.push(c)});
+  }
+  $("scCompareFocus").onclick=()=>{closeScCompare();focusStock(code)};
 }
 function openScForm(code){
   const s=stockByCode(code);if(!s)return;
@@ -295,11 +357,15 @@ function bind(){
   $("chartCount").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.count=Number(b.dataset.count);$("chartCount").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderCharts()};
   $("specialFilter").onchange=e=>{state.excludeSpecial=e.target.checked;renderRanking()};$("stockSearch").oninput=e=>{state.query=e.target.value;renderRanking()};
   $("watchTop").onclick=()=>{state.scope="watch";$("scopeTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.scope==="watch"));renderRanking();$("rankingSection").scrollIntoView({behavior:"smooth"})};$("refreshBtn").onclick=()=>location.reload();
-  $("scSteps").onchange=e=>{const t=e.target;if(t.dataset.use&&t.dataset.use in scCfg){scCfg[t.dataset.use]=t.checked}else if(t.dataset.cfg){const v=Number(t.value);if(!Number.isFinite(v)){t.value=scCfg[t.dataset.cfg];return}scCfg[t.dataset.cfg]=Math.max(0,v)}scResult=scEval();renderScreener()};
+  $("scSteps").onchange=e=>{const t=e.target;if(t.dataset.use&&t.dataset.use in scCfg){scCfg[t.dataset.use]=t.checked}else if(t.dataset.cfg){if(t.dataset.cfg==="idxSymbol"){scCfg.idxSymbol=t.value}else{const v=Number(t.value);if(!Number.isFinite(v)){t.value=scCfg[t.dataset.cfg];return}scCfg[t.dataset.cfg]=Math.max(0,v)}}scResult=scEval();renderScreener()};
   $("scFunnel").onclick=e=>{const b=e.target.closest("[data-stage]");if(!b)return;scStage=b.dataset.stage;renderScreener()};
   $("scRun").onclick=()=>{scResult=scEval();renderScreener()};
   $("scReset").onclick=()=>{scCfg={...SC_DEFAULT};scStage=4;scResult=scEval();renderScreener()};
-  $("scTable").onclick=e=>{const r=e.target.closest("[data-record]");if(r)openScForm(r.dataset.record)};
+  $("scTable").onclick=e=>{const c=e.target.closest("[data-compare]");if(c){openScCompare(c.dataset.compare);return}const r=e.target.closest("[data-record]");if(r)openScForm(r.dataset.record)};
+  $("scIdxBar").onclick=e=>{const b=e.target.closest("[data-idx]");if(!b)return;scCfg.idxSymbol=b.dataset.idx;scResult=scEval();renderScreener()};
+  $("scCompareClose").onclick=closeScCompare;
+  $("scCompareMask").onclick=e=>{if(e.target===$("scCompareMask"))closeScCompare()};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("scCompareMask").classList.contains("hidden"))closeScCompare()});
   $("scForm").onclick=e=>{const a=e.target.closest("[data-sc-action]");if(!a)return;if(a.dataset.scAction==="save")saveScForm();else $("scForm").classList.add("hidden")};
   $("scLog").onclick=e=>{const d=e.target.closest("[data-del]");if(d){scDecisions.splice(Number(d.dataset.del),1);saveDecisions();renderScLog();return}const x=e.target.closest("[data-export]");if(x)exportScLog()};
   $("scLogTitle").insertAdjacentHTML("beforeend",' <button class="btn small" data-export="1" style="margin-left:8px">导出记录</button>');

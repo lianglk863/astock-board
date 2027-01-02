@@ -54,6 +54,11 @@ try:
 except ImportError:
     ind_data = None
 
+try:
+    import index_data
+except ImportError:
+    index_data = None
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE_DIR, "dashboard", "data.json")
 MARKET_SNAPSHOT = os.path.join(BASE_DIR, ".astock_cache", "market_snapshot.json")
@@ -566,6 +571,19 @@ def build(force=False):
         )
     if 0 < len(stocks) < 5000:
         warnings.append(f"有效股票仅 {len(stocks)} 只（低于 5000 只门槛），可能漏股")
+    # 真实指数点位与均线窗口（02 确认条件使用）；失败显式告警，不伪造点位
+    try:
+        indices = index_data.build() if index_data else {
+            "source": "", "generated": "", "trade_date": "", "default": "sh000001",
+            "items": {}, "warnings": ["index_data 模块不可用，真实指数窗口条件不通过"],
+        }
+    except Exception as e:
+        msg = f"真实指数点位获取失败（{type(e).__name__}: {e}），02 确认的指数窗口条件不通过"
+        print("[index] " + msg, file=sys.stderr)
+        indices = {"source": "", "generated": "", "trade_date": "", "default": "sh000001",
+                   "items": {}, "warnings": [msg]}
+    warnings.extend(indices.get("warnings") or [])
+
     data = {
         "tier": "full",
         "generated": datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M:%S"),
@@ -585,6 +603,7 @@ def build(force=False):
         },
         "heat": heat,
         "industry_meta": industry_meta,
+        "indices": indices,
         "leaderboards": leaderboards,
         "volume_boards": volume_boards,
         "limitup": limitup,
