@@ -50,6 +50,26 @@ class NoLookaheadTest(unittest.TestCase):
         self.assertEqual(len(dates), 15)
         self.assertEqual(dates[0], "2026-01-01")
 
+    def test_window_start_date(self):
+        # 含末端日期在内的最近 N 个自然月起点
+        self.assertEqual(bt.window_start_date("2026-12-31", 3), "2026-10-01")
+        self.assertEqual(bt.window_start_date("2027-01-02", 3), "2026-11-01")
+        self.assertEqual(bt.window_start_date("2026-03-15", 2), "2026-02-01")
+
+    def test_collect_signals_respects_start_date(self):
+        # 120 根K线：前 60 根预热，窗口只取 5 月；窗口内信号须与全样本尾部逐条一致
+        days = [f"2026-{m:02d}-{d:02d}" for m in range(1, 7) for d in range(1, 21)]
+        bar = {"d": days, "o": [10.0] * 120, "h": [10.5] * 120,
+               "l": [9.5] * 120, "c": [10.1] * 120, "v": [1000.0] * 120}
+        data = {f"sh{600001 + i}": bar for i in range(101)}
+        idx = {s: {d: i for i, d in enumerate(k["d"])} for s, k in data.items()}
+        s1, st1 = bt.collect_signals(data, days, idx, {}, start_date="2026-05-01")
+        self.assertTrue(st1 and all(x["date"] >= "2026-05-01" for x in st1))
+        self.assertTrue(all(x["date"] >= "2026-05-01" for x in s1))
+        s2, st2 = bt.collect_signals(data, days, idx, {}, start_date=None)
+        self.assertGreaterEqual(len(st2), len(st1) + 10, "全样本应覆盖预热期之后的交易日")
+        self.assertEqual(st1, st2[-len(st1):], "窗口信号须与全样本尾部逐条一致")
+
 
 class EvaluateTest(unittest.TestCase):
     def test_metrics_on_known_returns(self):

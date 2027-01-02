@@ -79,6 +79,15 @@ def align_dates(data, min_coverage=0.5):
     return sorted(d for d, n in cnt.items() if n >= threshold)
 
 
+def window_start_date(end_date, months):
+    """从 end_date（YYYY-MM-DD）回推 months 个自然月的首日，作为窗口起点。"""
+    y, m, _ = map(int, end_date[:10].split("-"))
+    total = y * 12 + (m - 1) - (months - 1)
+    sy, sm = divmod(total, 12)
+    sm += 1
+    return f"{sy:04d}-{sm:02d}-01"
+
+
 def cross_section(data, date_str, date_index):
     """构造某一交易日收盘后的截面指标（只使用截至当日的数据）。"""
     rows = {}
@@ -150,8 +159,12 @@ def sentiment_proxy(rows):
     return sealed, (sealed / max(1, sealed + broken) * 100)
 
 
-def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=None):
-    """逐日逐股调用生产 pattern_engine 与评分，产出 T 日收盘信号表。"""
+def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=None, start_date=None):
+    """逐日逐股调用生产 pattern_engine 与评分，产出 T 日收盘信号表。
+
+    start_date 只限制「信号采集区间」；形态与指标仍使用完整前置历史做预热，
+    避免缩短样本后因 MIN_HISTORY 预热不足导致信号归零，且不引入未来函数。
+    """
     universe = sorted(data.keys())
     if max_pattern_stocks and max_pattern_stocks < len(universe):
         rng = random.Random(20261231)
@@ -160,6 +173,8 @@ def collect_signals(data, dates, date_index, industry_map, max_pattern_stocks=No
     daily_stats = []
     for ti in range(MIN_HISTORY, len(dates) - max(HORIZONS)):
         d = dates[ti]
+        if start_date and d < start_date:
+            continue
         rows = cross_section(data, d, date_index)
         if len(rows) < 100:
             continue
@@ -264,6 +279,8 @@ def main():
     ap.add_argument("--kline", default=os.path.join(ROOT, ".astock_cache", "kline_full_2026-12-31.json.gz"))
     ap.add_argument("--industry-map", default=os.path.join(ROOT, "dashboard", "data.json"))
     ap.add_argument("--max-stocks", type=int, default=600, help="参与形态识别的股票数上限；0 表示全市场")
+    ap.add_argument("--months", type=int, default=None, help="仅统计最近 N 个自然月的信号（前置历史仍用于形态预热）")
+    ap.add_argument("--start-date", default=None, help="显式指定信号采集起点 YYYY-MM-DD（优先于 --months）")
     ap.add_argument("--out", default=os.path.join(ROOT, "backtest_report.json"))
     args = ap.parse_args()
 
@@ -277,8 +294,12 @@ def main():
             industry_map = {str(s.get("code")): s.get("industry_key", "") for s in dj.get("screen", [])}
         except Exception:
             pass
+    start_date = args.start_date or (window_start_date(dates[-1], args.months) if args.months else None)
     print(f"加载 {len(data)} 只 × {len(dates)} 个交易日（{dates[0]} ~ {dates[-1]}），行业映射 {len(industry_map)} 只", flush=True)
-    signals, daily_stats = collect_signals(data, dates, date_index, industry_map, args.max_stocks or None)
+    if start_date:
+        print(f"信号窗口：{start_date} ~ {dates[-1]}（前置历史 {dates[0]} ~ {start_date} 仅用于形态预热）", flush=True)
+    signals, daily_stats = collect_signals(data, dates, date_index, industry_map,
+                                           args.max_stocks or None, start_date=start_date)
     print(f"形态信号事件 {len(signals)} 条，情绪代理覆盖 {len(daily_stats)} 日", flush=True)
     by_pattern = {}
     for key in pe.ALL_PATTERNS:
@@ -288,11 +309,13 @@ def main():
     result = {
         "method": "T日收盘信号→T+1开盘买入→T+h收盘卖出；只访问[:T+1]；等权每日最多50只；无成本/滑点",
         "sample": {"stocks": len(data), "pattern_stocks": args.max_stocks or len(data),
-                   "dates": len(dates), "start": dates[0], "end": dates[-1], "signals": len(signals)},
+                   "dates": len(dates), "start": dates[0], "end": dates[-1], "signals": len(signals),
+                   "signal_window_start": start_date or dates[0], "signal_days": len(daily_stats),
+                   "window_months": args.months},
         "limitations": [
             "情绪口径为日K代理封板率，不等同生产链路的东财涨停池+炸板池",
             "行业映射为当前快照回溯历史，存在行业变更与幸存者偏差",
-            "样本仅约7个月、单一市场阶段，未扣交易成本/滑点/停牌/涨跌停不可成交",
+            f"信号样本 {len(daily_stats)} 个交易日、单一市场阶段，未扣交易成本/滑点/停牌/涨跌停不可成交",
             "历史表现不能证明未来有效，不构成投资建议",
         ],
         "patterns_t1": by_pattern,
