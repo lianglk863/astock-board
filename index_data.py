@@ -19,7 +19,6 @@ import json
 import math
 import re
 import sys
-import time
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -31,12 +30,21 @@ QUOTE_URL = "https://hq.sinajs.cn/list={syms}"
 HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
 TIMEOUT = (5, 12)
 DEFAULT_INDEX = "sh000001"
+MAX_STALE_DAYS = 5
 INDICES = [
     ("sh000001", "上证指数"),
     ("sh000300", "沪深300"),
+    ("sh000010", "上证180"),
+    ("sh000016", "上证50"),
+    ("sh000903", "中证100"),
     ("sz399001", "深证成指"),
     ("sz399006", "创业板指"),
+    ("sz399673", "创业板50"),
     ("sh000905", "中证500"),
+    ("sh000852", "中证1000"),
+    ("sz399303", "国证2000"),
+    ("sh000688", "科创50"),
+    ("bj899050", "北证50"),
 ]
 
 
@@ -64,6 +72,13 @@ def _ma(closes, n):
     if any(x is None for x in seg):
         return None
     return round(sum(seg) / n, 3)
+
+
+def _day(s):
+    try:
+        return datetime.strptime(str(s)[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
 
 
 def _fetch_kline(sym):
@@ -132,12 +147,13 @@ def _summarize(name, rows):
 def build():
     warnings = []
     items = {}
-    realtime = _fetch_realtime([s for s, _ in INDICES]) if _is_trade_session() else {}
-    trade_date = ""
+    fetched = {}
+    syms = [s for s, _ in INDICES]
+    realtime = _fetch_realtime(syms) if _is_trade_session() else {}
+    today = datetime.now(BJ_TZ).strftime("%Y-%m-%d")
     for sym, name in INDICES:
         try:
             rows = _fetch_kline(sym)
-            today = datetime.now(BJ_TZ).strftime("%Y-%m-%d")
             if sym in realtime:
                 price = realtime[sym]
                 if rows[-1]["day"] == today:
@@ -146,11 +162,20 @@ def build():
                     rows.append({"day": today, "close": price})
             if len(rows) < 21:
                 raise ValueError("补充实时点位后日K不足 21 根")
-            items[sym] = _summarize(name, rows)
-            if items[sym]["date"] > trade_date:
-                trade_date = items[sym]["date"]
+            fetched[sym] = (name, rows)
         except Exception as e:
             warnings.append(f"指数 {name}({sym}) 获取失败（{type(e).__name__}: {e}）")
+    # 新鲜度门禁：剔除长期停更的指数源（例如返回数年前历史的旧代码），避免陈旧点位进入 02 窗口
+    dates = [r[-1]["day"] for _, r in fetched.values()]
+    ref_date = max(dates) if dates else ""
+    ref_day = _day(ref_date)
+    for sym, (name, rows) in fetched.items():
+        day = _day(rows[-1]["day"])
+        if ref_day and day and (ref_day - day).days > MAX_STALE_DAYS:
+            warnings.append(f"指数 {name}({sym}) 日K最新 {rows[-1]['day']} 滞后于参考 {ref_date} 超 {MAX_STALE_DAYS} 天，已排除")
+            continue
+        items[sym] = _summarize(name, rows)
+    trade_date = max((v["date"] for v in items.values()), default="")
     if DEFAULT_INDEX not in items and items:
         warnings.append("默认参考指数不可用，前端需显式选择可用指数")
     if not items:
