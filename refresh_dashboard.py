@@ -24,7 +24,8 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DASH = os.path.join(ROOT, "dashboard")
 CACHE = os.path.join(ROOT, ".astock_cache")
-SKILL_PUBLISH = "/root/.codebuddy/skills/sites/scripts/publish.js"
+# 发布脚本路径由部署方可选注入，不再耦合特定平台目录（Actions 模式由 workflow 部署 Pages）
+SKILL_PUBLISH = os.environ.get("PUBLISH_JS") or os.path.join(ROOT, "publish.js")
 STATE = os.path.join(CACHE, ".last_refresh_date")
 
 

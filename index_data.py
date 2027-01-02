@@ -27,7 +27,9 @@ BJ_TZ = timezone(timedelta(hours=8))
 KLINE_URL = ("https://quotes.sina.cn/cn/api/json_v2.php/"
              "CN_MarketDataService.getKLineData?symbol={sym}&scale=240&ma=no&datalen=60")
 QUOTE_URL = "https://hq.sinajs.cn/list={syms}"
+TX_KLINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,60,qfq"
 HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
+TX_HEADERS = {"Referer": "https://gu.qq.com", "User-Agent": "Mozilla/5.0"}
 TIMEOUT = (5, 12)
 DEFAULT_INDEX = "sh000001"
 MAX_STALE_DAYS = 5
@@ -81,7 +83,7 @@ def _day(s):
         return None
 
 
-def _fetch_kline(sym):
+def _fetch_kline_sina(sym):
     r = requests.get(KLINE_URL.format(sym=sym), headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
     rows = r.json()
@@ -99,6 +101,59 @@ def _fetch_kline(sym):
     if len(out) < 21:
         raise ValueError(f"有效日K仅 {len(out)} 根")
     return out
+
+
+def _fetch_kline_tencent(sym):
+    """新浪日K失败时的备用源：腾讯前复权日K（列序 [日期,开,收,高,低,量]）。"""
+    r = requests.get(TX_KLINE_URL.format(sym=sym), headers=TX_HEADERS, timeout=TIMEOUT)
+    r.raise_for_status()
+    d = r.json()
+    node = ((d.get("data") or {}).get(sym) or {}) if isinstance(d, dict) else {}
+    raw = node.get("qfqday") or node.get("day") or []
+    if not isinstance(raw, list):
+        raise ValueError("腾讯日K响应不是列表")
+    out = []
+    for item in raw:
+        if not isinstance(item, list) or len(item) < 3:
+            continue
+        day = str(item[0])[:10]
+        close = _clean(item[2])
+        if len(day) == 10 and close is not None and close > 0:
+            out.append({"day": day, "close": close})
+    out.sort(key=lambda x: x["day"])
+    if len(out) < 21:
+        raise ValueError(f"腾讯有效日K仅 {len(out)} 根")
+    return out
+
+
+def _fetch_kline(sym):
+    """主源新浪 → 备用腾讯，并记入 source_health 台账。"""
+    import time as _t
+    try:
+        import source_health as _sh
+    except ImportError:
+        _sh = None
+    t0 = _t.monotonic()
+    try:
+        out = _fetch_kline_sina(sym)
+        if _sh:
+            _sh.HEALTH.record("index_kline_sina", True, round((_t.monotonic() - t0) * 1000), len(out))
+        return out
+    except Exception as e:
+        if _sh:
+            _sh.HEALTH.record("index_kline_sina", False, round((_t.monotonic() - t0) * 1000), 0, f"{type(e).__name__}: {e}")
+        t1 = _t.monotonic()
+        try:
+            out = _fetch_kline_tencent(sym)
+            if _sh:
+                _sh.HEALTH.record("index_kline_tencent", True, round((_t.monotonic() - t1) * 1000), len(out),
+                                  contract=f"备用接管 {sym}")
+            return out
+        except Exception as e2:
+            if _sh:
+                _sh.HEALTH.record("index_kline_tencent", False, round((_t.monotonic() - t1) * 1000), 0,
+                                  f"{type(e2).__name__}: {e2}")
+            raise e
 
 
 def _fetch_realtime(syms):

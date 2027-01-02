@@ -59,6 +59,11 @@ try:
 except ImportError:
     index_data = None
 
+try:
+    import source_health
+except ImportError:
+    source_health = None
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE_DIR, "dashboard", "data.json")
 MARKET_SNAPSHOT = os.path.join(BASE_DIR, ".astock_cache", "market_snapshot.json")
@@ -381,15 +386,9 @@ def build(force=False):
         board_avg = sum(h["avg_pct"] for h in heat) / len(heat) if heat else 0
         board_pos = sum(1 for h in heat if h["avg_pct"] > 0)
         seal = sentiment["seal_ratio"]
-        # 基础档位（沿用封板率+涨停数）
-        if seal >= 80 and zt_n >= 50:
-            mood, mood_cls = "亢奋", "hot"
-        elif seal >= 65 and zt_n >= 30:
-            mood, mood_cls = "偏强", "warm"
-        elif seal >= 45:
-            mood, mood_cls = "中性", "neutral"
-        else:
-            mood, mood_cls = "偏弱", "cold"
+        # 基础档位（封板率+涨停数，阈值统一由 sentiment_config 管理）
+        import sentiment_config
+        mood, mood_cls = sentiment_config.mood_level(seal, zt_n)
         # 市场广度硬约束：下跌占多数 或 板块普遍下跌时，情绪不得高于"中性"
         if (updown_ratio < 0.45 or board_avg < -0.5 or board_pos <= len(heat) / 2) and mood in ("亢奋", "偏强"):
             mood, mood_cls = "中性", "neutral"
@@ -571,6 +570,8 @@ def build(force=False):
         )
     if 0 < len(stocks) < 5000:
         warnings.append(f"有效股票仅 {len(stocks)} 只（低于 5000 只门槛），可能漏股")
+    if st.get("fallback_used"):
+        warnings.append(f"行情主源降级至 {st.get('source')}：{st.get('fallback_note', '备用源接管')}")
     # 真实指数点位与均线窗口（02 确认条件使用）；失败显式告警，不伪造点位
     try:
         indices = index_data.build() if index_data else {
@@ -613,6 +614,7 @@ def build(force=False):
         "multi_resonance": multi_resonance,
         "alerts": alerts,
         "warnings": warnings,    # 脏分页/漏股/回退/共振失败均显式告警，前端顶部展示
+        "source_health": (source_health.HEALTH.summary() if source_health else None),
         "kline": kline_map,
         # code -> symbol 映射，供详情页按代码反查（涨停/形态/榜单各表字段不一）
         "sym_map": {r["code"]: r["symbol"] for r in market if r.get("code")},
@@ -644,6 +646,12 @@ def build(force=False):
             print("[zzshare] " + msg, file=sys.stderr)
             data["warnings"].append(msg)
 
+    # 公开产物版权收敛：第三方电报正文仅保留短摘要 + 原文来源，不全文再发布
+    try:
+        import public_content
+        public_content.sanitize_public(data)
+    except ImportError:
+        pass
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

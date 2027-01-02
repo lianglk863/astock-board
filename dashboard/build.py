@@ -35,8 +35,11 @@ def main():
         subprocess.run(cmd, check=True)
 
     template = os.path.join(DIR, "dashboard_template.html")
+    app_js = os.path.join(DIR, "app.js")
     data_file = os.path.join(DIR, "data.json")
     out = os.path.join(DIR, "dashboard.html")
+    if not os.path.exists(app_js) or os.path.getsize(app_js) < 1000:
+        raise RuntimeError(f"缺少前端脚本 {app_js}，拒绝发布空壳页面")
     html = open(template, encoding="utf-8").read()
     data = open(data_file, encoding="utf-8").read()
     dobj = json.loads(data)

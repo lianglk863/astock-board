@@ -38,6 +38,11 @@ try:
 except ImportError:
     index_data = None
 
+try:
+    import source_health
+except ImportError:
+    source_health = None
+
 BJ_TZ = timezone(timedelta(hours=8))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "dashboard", "data.json")
@@ -58,14 +63,8 @@ def _mood(zt_n, seal, up_cnt, down_cnt, heat):
     updown_ratio = up_cnt / max(1, up_cnt + down_cnt)
     board_avg = sum(h["avg_pct"] for h in heat) / len(heat) if heat else 0
     board_pos = sum(1 for h in heat if h["avg_pct"] > 0)
-    if seal >= 80 and zt_n >= 50:
-        mood, mood_cls = "亢奋", "hot"
-    elif seal >= 65 and zt_n >= 30:
-        mood, mood_cls = "偏强", "warm"
-    elif seal >= 45:
-        mood, mood_cls = "中性", "neutral"
-    else:
-        mood, mood_cls = "偏弱", "cold"
+    import sentiment_config
+    mood, mood_cls = sentiment_config.mood_level(seal, zt_n)
     if (updown_ratio < 0.45 or board_avg < -0.5 or board_pos <= len(heat) / 2) and mood in ("亢奋", "偏强"):
         mood, mood_cls = "中性", "neutral"
     if updown_ratio < 0.3 and board_avg < -1:
@@ -86,6 +85,8 @@ def _warnings_from_stats(stocks):
         )
     if 0 < len(stocks) < MIN_TOTAL:
         ws.append(f"有效股票仅 {len(stocks)} 只（低于 {MIN_TOTAL} 只门槛），可能漏股")
+    if st.get("fallback_used"):
+        ws.append(f"行情主源降级至 {st.get('source')}：{st.get('fallback_note', '备用源接管')}")
     return ws
 
 
@@ -291,6 +292,7 @@ def build():
         "screen": screen_data,
         "sym_map": {r["code"]: r["symbol"] for r in market if r.get("code")},
         "warnings": warnings,
+        "source_health": (source_health.HEALTH.summary() if source_health else None),
     })
 
     # 消息共振刷新（约 3 秒）；失败时保留上一版并显式告警
@@ -303,6 +305,11 @@ def build():
             data["resonance"] = prev.get("resonance", {"summary": {}, "mainline": [], "pending": [], "divergence": [], "risk": []})
             data["warnings"].append(msg)
 
+    try:
+        import public_content
+        public_content.sanitize_public(data)
+    except ImportError:
+        pass
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"[快照档] 数据已生成: {DATA_FILE} ({os.path.getsize(DATA_FILE)/1024:.0f} KB), "

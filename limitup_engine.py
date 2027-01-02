@@ -330,15 +330,9 @@ def analyze(pool):
     zt_n, zb_n, dt_n = len(zt), len(zb), len(dt)
     seal_ratio = zt_n / max(1, zt_n + zb_n) * 100
     max_streak = max((d["streak"] for d in details), default=0)
-    # 情绪分档
-    if seal_ratio >= 80 and zt_n >= 50:
-        mood, mood_cls = "亢奋", "hot"
-    elif seal_ratio >= 65 and zt_n >= 30:
-        mood, mood_cls = "偏强", "warm"
-    elif seal_ratio >= 45:
-        mood, mood_cls = "中性", "neutral"
-    else:
-        mood, mood_cls = "偏弱", "cold"
+    # 情绪分档（阈值统一由 sentiment_config 管理，与回测口径一致）
+    import sentiment_config
+    mood, mood_cls = sentiment_config.mood_level(seal_ratio, zt_n)
     # 跌停股明细（东财真实跌停池，避免用日K估算的跌停列表）
     down_list = [{"name": (x.get("n", "") or "").replace(" ", ""), "code": str(x.get("c", "")),
                   "pct": round(float(x.get("zdp", 0) or 0), 2),

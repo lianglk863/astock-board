@@ -4,7 +4,7 @@
    - 静态资源(echarts/图标/manifest)：缓存优先
    - detail.json / detail.json.gz(带sharecode)：网络优先，成功则更新缓存，失败用缓存
 */
-const CACHE = 'astock-board-v29';
+const CACHE = 'astock-board-v30';
 /* 平台要求子资源带 sharecode，否则 403。注册 URL 携带 sharecode，
    SW 从自身 location.search 读取后给所有预缓存资源补参。 */
 const SC = (self.location.search.match(/sharecode=([^&]+)/) || [])[1] || '';
@@ -14,6 +14,7 @@ const SHELL = [
   q('./index.html'),
   q('./dashboard.html'),
   q('./leader.html'),
+  q('./app.js'),
   q('./echarts.min.js'),
   q('./icon-192.png'),
   q('./icon-512.png'),
@@ -24,7 +25,7 @@ const SHELL = [
 self.addEventListener('install', e => {
   /* 预缓存：请求带 sharecode（否则 403），缓存 key 用不带参的规范路径，
      与 fetch handler 的 caches.match('./index.html') 等保持一致。逐个容错。 */
-  const SHELL_KEYS = ['./', './index.html', './dashboard.html', './leader.html', './echarts.min.js', './icon-192.png', './icon-512.png', './manifest.json', './version.json'];
+  const SHELL_KEYS = ['./', './index.html', './dashboard.html', './leader.html', './app.js', './echarts.min.js', './icon-192.png', './icon-512.png', './manifest.json', './version.json'];
   e.waitUntil(
     caches.open(CACHE).then(c => Promise.all(
       SHELL.map((u, i) =>

@@ -131,8 +131,8 @@ def _valid_market_page(parsed):
                     and r.get("symbol") for r in parsed))
 
 
-def fetch_market_list():
-    """拉取全市场当前行情快照（稳定排序 + 脏响应重试 + 按代码去重）。
+def _fetch_sina_market_list():
+    """新浪主源：稳定排序 + 脏响应重试 + 按代码去重。
 
     新浪分页接口若按 changepercent 排序，翻页期间个股排名实时变动，
     会导致同一代码重复出现在多页、同时漏掉其它股票（实测 5586 行仅 5290 唯一），
@@ -195,10 +195,50 @@ def fetch_market_list():
     out = list(dedup.values())
     global LAST_FETCH_STATS
     LAST_FETCH_STATS = {"dirty_pages": dirty_attempts, "skipped_pages": skipped_pages,
-                        "raw_rows": len(all_rows), "unique": len(out), "pages": page - 1}
+                        "raw_rows": len(all_rows), "unique": len(out), "pages": page - 1,
+                        "source": "sina", "fallback_used": False}
     if len(out) < 5000:
         print(f"[警告] 全市场快照唯一代码偏少: {len(out)} (原始 {len(all_rows)} 行)", file=sys.stderr)
     return out
+
+
+def fetch_market_list():
+    """全市场行情调度：新浪主源 → 契约门禁(>=5000) → 东财备用源显式降级。"""
+    import time as _time
+    t0 = _time.monotonic()
+    LAST_FETCH_STATS["fallback_used"] = False
+    try:
+        rows = _fetch_sina_market_list()
+    except Exception as e:
+        rows = []
+        LAST_FETCH_STATS.update({"source": "sina_error", "sina_error": f"{type(e).__name__}: {e}"})
+        print(f"[警告] 新浪主源异常: {e}", file=sys.stderr)
+    try:
+        import source_health as _sh
+        _sh.HEALTH.record("sina_market", len(rows) >= 5000,
+                          round((_time.monotonic() - t0) * 1000), len(rows),
+                          LAST_FETCH_STATS.get("sina_error", ""),
+                          f"unique={LAST_FETCH_STATS.get('unique', 0)}")
+    except ImportError:
+        pass
+    if len(rows) >= 5000:
+        return rows
+    print("[降级] 新浪主源不足 5000 只，切换东财全市场备用源", file=sys.stderr)
+    try:
+        import market_fallback as _fb
+        backup = _fb.fetch_eastmoney_market()
+    except Exception as e:
+        backup = []
+        print(f"[警告] 东财备用源异常: {e}", file=sys.stderr)
+    if len(backup) >= 5000:
+        LAST_FETCH_STATS.update({"source": "eastmoney_clist", "fallback_used": True,
+                                 "raw_rows": len(backup), "unique": len(backup),
+                                 "fallback_note": "东财备用源无真实高低价，振幅/形态字段降级"})
+        return backup
+    LAST_FETCH_STATS["source"] = "all_failed"
+    LAST_FETCH_STATS["fallback_used"] = True
+    print(f"[严重] 新浪与东财全市场行情均不可用，保留低质量结果 {len(rows)} 行", file=sys.stderr)
+    return rows
 
 
 def cache_path(trade_date):
